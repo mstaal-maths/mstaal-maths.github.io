@@ -604,6 +604,10 @@ html.sheetmode #sheetpage{display:block;max-width:182mm;margin:0 auto;padding:0}
 .laby .lhead .where{margin:-6px 0 14px}
 .laby .lconsigne{margin:0 0 12px;line-height:1.5}
 .laby .sb.calc{background:#FF8C1A}
+.sauto{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px}
+.sauto .seance .ill{border-radius:12px;overflow:hidden;margin:0 0 12px;width:220px;height:121px;max-width:100%}
+.sauto .seance .ill svg{width:100%;height:100%;display:block}
+@media (max-width:560px){.sauto{grid-template-columns:1fr}}
 .laby .sb.paint{background:#0FBD8C} .laby .sb.pick{background:#CF63CF} .laby .sb.drop{background:#FF6680}
 .laby .ljeu-peintre{border-color:#b9a98a} .laby .ljeu-livreur{border-color:#8fa0bd}
 .laby .lapple{transition:opacity .3s, transform .3s; transform-box:fill-box; transform-origin:center}
@@ -1506,7 +1510,6 @@ function classe(id){
     }).join("")}</div>
     <h2 class="infoh">Séances informatiques</h2>
     <div class="chaps">${infoCards(id)}</div>
-    ${autoCards(id)?`<h2 class="infoh">Programmation en autonomie</h2><div class="chaps">${autoCards(id)}</div>`:""}
     ${mjCards(id)?`<h2 class="infoh">Mini-jeux de maths</h2><div class="chaps">${mjCards(id)}</div>`:""}`;
 }
 /* cartes des séances informatiques (page de la classe et accueil) : le badge annonce le contenu (séances + autonomie) */
@@ -1539,7 +1542,7 @@ function mjCards(id){ return (MJ_EXTRA(id)||"")+Object.entries(window.MJ||{}).fi
       <h3>${m.titre}</h3><p class="where">${m.desc}</p></a>`).join(""); }
 /* accueil : tous les jeux et l'informatique, classe par classe */
 function jeuxAccueil(mine){
-  const bloc=id=>`<h3 class="jsub">Mini-jeux de maths</h3><div class="chaps">${mjCards(id)}</div><h3 class="jsub">Séances informatiques</h3><div class="chaps">${infoCards(id)}</div>${autoCards(id)?`<h3 class="jsub">Programmation en autonomie</h3><div class="chaps">${autoCards(id)}</div>`:""}`;
+  const bloc=id=>`<h3 class="jsub">Mini-jeux de maths</h3><div class="chaps">${mjCards(id)}</div><h3 class="jsub">Séances informatiques</h3><div class="chaps">${infoCards(id)}</div>`;
   const ids=["6e","5e","4e","3e"];
   if(mine && CLASSES[mine]) return `<section class="jeuxacc"><h2 class="infoh">Mini-jeux et informatique · ${CLASSES[mine].nom}</h2>${bloc(mine)}
     ${ids.filter(i=>i!==mine).map(i=>`<details class="jeuxautres" style="--c:${CLASSES[i].couleur}"><summary>Mini-jeux et informatique · ${CLASSES[i].nom}</summary>${bloc(i)}</details>`).join("")}</section>`;
@@ -1682,15 +1685,15 @@ function ILL(k){
 /* ---------- Jeu de programmation : le labyrinthe (Blockly chargé seulement ici) ---------- */
 const loadJS = src => new Promise((ok,ko)=>{ if(document.querySelector(`script[src="${src}"]`)) return ok(); const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=ko; document.head.appendChild(s); });
 const JEUX = {
-  labyrinthe:{cls:"6e", pack:"6e", store:"staal-laby6-done", titre:"Le labyrinthe",
-    carte:{tag:"Programmation", h:"Le labyrinthe", p:"Programme un robot avec des blocs, comme dans Scratch, pour le guider jusqu'au drapeau."},
+  labyrinthe:{cls:"6e", pack:"6e", store:"staal-laby6-done", titre:"Programmation",
+    carte:{tag:"Programmation", h:"Programmation", p:"Programme des robots avec des blocs, comme dans Scratch : le labyrinthe en séance, puis le labyrinthe, le robot peintre, le jardinier et le livreur en autonomie."},
     seances:[
       {titre:"Donner des ordres au robot", phrase:"Tu écris tes premiers programmes, bloc après bloc, puis tu découvres la boucle « répéter » pour les raccourcir.", niv:[0,1,34,2,35,3,36,37,4,38,5,6,7,39],
        appris:["Un programme est une suite d'instructions : le robot les fait dans l'ordre, une par une.", "Pour choisir « à gauche » ou « à droite », il faut regarder dans quel sens le robot regarde.", "Pour trouver une erreur, on lance le programme et on regarde où le robot se trompe.", "La boucle « répéter … fois » refait les blocs placés à l'intérieur : le programme est plus court."]},
       {titre:"Des boucles bien placées", phrase:"Tu mets plusieurs boucles à la suite, tu places des blocs avant et après une boucle, et tu corriges des programmes.", niv:[8,40,14,42,15,9,43,10,41,11],
        appris:["On peut mettre plusieurs boucles à la suite, avec des blocs entre elles.", "Pour écrire une boucle, on cherche le motif qui se répète sur le chemin.", "On peut prévoir ce que fait un programme en le suivant, tour de boucle après tour de boucle.", "Corriger un programme, c'est souvent changer le sens d'un virage ou le nombre de répétitions."]},
     ],
-    libre:{titre:"20 niveaux pour aller plus loin", phrase:"20 niveaux, du plus facile au plus difficile : un robot qui regarde dans tous les sens, des culs-de-sac, des boucles dans des boucles, et deux défis pour finir.", niv:[20,21,22,23,24,25,19,26,27,12,17,28,13,29,18,30,31,16,32,33],
+    libre:{nom:"Le labyrinthe", titre:"20 niveaux pour aller plus loin", phrase:"20 niveaux, du plus facile au plus difficile : un robot qui regarde dans tous les sens, des culs-de-sac, des boucles dans des boucles, et deux défis pour finir.", niv:[20,21,22,23,24,25,19,26,27,12,17,28,13,29,18,30,31,16,32,33],
        appris:["Pour tourner du bon côté, on se met à la place du robot : sa gauche n'est pas toujours la gauche de l'écran.", "Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre.", "Avec peu de blocs, il faut bien chercher ce qui se répète.", "Le robot s'arrête dès qu'il touche le drapeau : une boucle peut prévoir un tour de trop."]},
     secret:{titre:"Les niveaux secrets", apres:"s1", mot:"BLOCS", badge:"Explorateur du noir", niv:[44,45,46,47,48],
        phrase:"Cinq niveaux cachés, tous dans le noir, pour ceux qui ont réussi toute la séance 1 : des culs-de-sac, un miroir, un serpent, un robot à l'envers… et une nuit sans lune.",
@@ -1699,40 +1702,40 @@ const JEUX = {
        phrase:"Cinq nouveaux niveaux cachés, tous dans le noir, pour ceux qui ont réussi toute la séance 2 : des boucles à la suite, un miroir, des marches géantes, un robot qui regarde en bas… et un serpent dans la nuit.",
        appris:["Dans le noir, on explore petit à petit : on lance, on observe, on note, puis on complète son programme.", "On peut mettre plusieurs boucles à la suite, avec des blocs avant, entre et après.", "Une boucle peut contenir d'autres boucles : le programme devient très court.", "Pour tourner du bon côté, on se met à la place du robot, quelle que soit la direction où il regarde."]},
     intro:"Assemble les blocs pour guider le robot jusqu'au drapeau, puis clique sur « Lancer le programme ». Les blocs ont les mêmes couleurs et les mêmes noms que dans Scratch."},
-  peintre6:{cls:"6e", pack:"peintre6", store:"staal-peintre6-done", titre:"Le robot peintre",
+  peintre6:{parent:"labyrinthe", cls:"6e", pack:"peintre6", store:"staal-peintre6-done", titre:"Le robot peintre",
     carte:{tag:"Programmation", h:"Le robot peintre", p:"Programme le robot pour qu'il peigne un dessin, case par case, avec les bonnes couleurs."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot qui peint : des lignes, des virages, deux couleurs, puis la boucle « répéter » pour peindre des cadres, des escaliers et des rayures.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le robot peintre", titre:"Le robot peintre", phrase:"Tu programmes un robot qui peint : des lignes, des virages, deux couleurs, puis la boucle « répéter » pour peindre des cadres, des escaliers et des rayures.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Le robot exécute les blocs dans l'ordre : peindre, puis avancer, ce n'est pas la même chose qu'avancer, puis peindre.", "La boucle « répéter » refait les blocs placés à l'intérieur : le programme est plus court.", "Pour écrire une boucle, on cherche le motif qui se répète dans le dessin.", "Une boucle peut contenir une autre boucle : un côté du cadre, répété 4 fois."]},
     intro:"Assemble les blocs pour que le robot peigne exactement les cases en pointillés, avec la bonne couleur, puis clique sur « Lancer le programme ». Clique sur le nom de la couleur dans le bloc « peindre » pour la changer."},
-  jardin6:{cls:"6e", pack:"jardin6", store:"staal-jardin6-done", titre:"Le jardinier",
+  jardin6:{parent:"labyrinthe", cls:"6e", pack:"jardin6", store:"staal-jardin6-done", titre:"Le jardinier",
     carte:{tag:"Programmation", h:"Le jardinier", p:"Programme le robot jardinier pour qu'il ramasse toutes les pommes du jardin."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot jardinier : il doit passer sur chaque pomme et la ramasser. Des allées droites, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le jardinier", titre:"Le jardinier", phrase:"Tu programmes un robot jardinier : il doit passer sur chaque pomme et la ramasser. Des allées droites, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Pour ramasser une pomme, le robot doit être exactement sur sa case.", "La boucle « répéter » sert quand un même motif revient : avancer, ramasser…", "On peut prévoir ce que fait un programme en le suivant avec le doigt, tour de boucle après tour de boucle.", "Une boucle peut contenir une autre boucle : un côté du jardin, répété 4 fois."]},
     intro:"Assemble les blocs pour que le robot ramasse toutes les pommes, puis clique sur « Lancer le programme ». Les haies ne se traversent pas."},
-  livreur6:{cls:"6e", pack:"livreur6", store:"staal-livreur6-done", titre:"Le livreur",
+  livreur6:{parent:"labyrinthe", cls:"6e", pack:"livreur6", store:"staal-livreur6-done", titre:"Le livreur",
     carte:{tag:"Programmation", h:"Le livreur", p:"Programme le robot livreur pour qu'il dépose les colis dans les maisons, dans l'ordre."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot livreur : il roule sur les routes et dépose les colis aux maisons, dans l'ordre de leurs numéros. Des rues, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le livreur", titre:"Le livreur", phrase:"Tu programmes un robot livreur : il roule sur les routes et dépose les colis aux maisons, dans l'ordre de leurs numéros. Des rues, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.", "L'ordre des instructions compte : les maisons se livrent dans l'ordre de leurs numéros.", "La boucle « répéter » raccourcit le programme quand un même trajet revient.", "Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre."]},
     intro:"Assemble les blocs pour que le robot livre les maisons dans l'ordre, puis clique sur « Lancer le programme ». Le robot ne roule que sur la route grise."},
-  peintre5:{cls:"5e", pack:"peintre5", store:"staal-peintre5-done", titre:"Le robot peintre",
+  peintre5:{parent:"nombres", cls:"5e", pack:"peintre5", store:"staal-peintre5-done", titre:"Le robot peintre",
     carte:{tag:"Programmation", h:"Le robot peintre", p:"Programme le robot pour qu'il peigne des dessins : frises, damiers, drapeaux, modèles cachés."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot qui peint : frises, drapeaux, damiers, carrés pleins, modèles cachés, avec des boucles dans des boucles et des programmes à prévoir ou à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le robot peintre", titre:"Le robot peintre", phrase:"Tu programmes un robot qui peint : frises, drapeaux, damiers, carrés pleins, modèles cachés, avec des boucles dans des boucles et des programmes à prévoir ou à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Pour écrire une boucle, on cherche le motif qui se répète, puis le nombre de répétitions.", "Une boucle peut contenir une autre boucle (boucles imbriquées).", "Quand une case est peinte deux fois, elle garde la dernière couleur.", "Pour corriger un programme, on l'exécute et on regarde à quel moment le résultat s'éloigne du modèle."]},
     intro:"Assemble les blocs pour que le robot peigne exactement le modèle, puis clique sur « Lancer le programme ». Clique sur le nom de la couleur dans le bloc « peindre » pour la changer."},
-  jardin5:{cls:"5e", pack:"jardin5", store:"staal-jardin5-done", titre:"Le jardinier",
+  jardin5:{parent:"nombres", cls:"5e", pack:"jardin5", store:"staal-jardin5-done", titre:"Le jardinier",
     carte:{tag:"Programmation", h:"Le jardinier", p:"Programme le robot jardinier : ramasse les pommes et range-les dans la caisse, sans faire déborder le panier."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot jardinier : ramasser toutes les pommes, puis les ranger dans la caisse avec un panier trop petit. Des allers-retours, des carrefours, des spirales et des boucles dans des boucles.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le jardinier", titre:"Le jardinier", phrase:"Tu programmes un robot jardinier : ramasser toutes les pommes, puis les ranger dans la caisse avec un panier trop petit. Des allers-retours, des carrefours, des spirales et des boucles dans des boucles.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre.", "Avec un panier limité, on découpe le travail en voyages : chaque voyage est un motif qui se répète.", "Un aller-retour, c'est aller, faire demi-tour, revenir du même nombre de cases.", "On prévoit ce que fait un programme en le suivant pas à pas, sans le lancer."]},
     intro:"Assemble les blocs, puis clique sur « Lancer le programme ». Dans certains niveaux, le panier est petit : il faut le vider dans la caisse."},
-  livreur5:{cls:"5e", pack:"livreur5", store:"staal-livreur5-done", titre:"Le livreur",
+  livreur5:{parent:"nombres", cls:"5e", pack:"livreur5", store:"staal-livreur5-done", titre:"Le livreur",
     carte:{tag:"Programmation", h:"Le livreur", p:"Programme le robot livreur : des tournées de plus en plus longues, à faire avec le moins de blocs possible."},
     seances:[],
-    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot livreur : des tournées en spirale, des peignes, des escaliers, des quartiers entiers, avec des boucles dans des boucles et des programmes à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    libre:{nom:"Le livreur", titre:"Le livreur", phrase:"Tu programmes un robot livreur : des tournées en spirale, des peignes, des escaliers, des quartiers entiers, avec des boucles dans des boucles et des programmes à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
        appris:["Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.", "Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre.", "Quand les rues raccourcissent (spirale), on enchaîne plusieurs boucles.", "Pour trouver une erreur, on lance le programme et on regarde où le robot se trompe."]},
     intro:"Assemble les blocs pour que le robot livre les maisons dans l'ordre, puis clique sur « Lancer le programme ». Le robot ne roule que sur la route grise."},
   tableur:{cls:"6e", tab:"6e", store:"staal-tableur6-etat", titre:"Le tableur",
@@ -1763,15 +1766,15 @@ const JEUX = {
   miroir6:{cls:"6e", mod:{src:"data/miroir.js", name:"MIROIR"}, eyebrow:"géométrie", titre:"Le miroir", intro:"Complète chaque figure pour qu'elle soit symétrique par rapport à l'axe rouge."},
   bnav5:{cls:"5e", mod:{src:"data/bnav.js", name:"BNAV"}, wide:true, eyebrow:"repérage", titre:"La bataille navale du repère", intro:"Coule la flotte de l'ordinateur en écrivant les coordonnées de tes tirs. Quand l'ordinateur tire, clique sur le point qu'il annonce."},
   compte:{cls:"5e", mod:{src:"data/compte.js", name:"COMPTE"}, eyebrow:"jeu de calcul", titre:"Le compte est bon", intro:"Atteins la cible en calculant avec les plaques, puis écris tout ton calcul en une seule ligne, avec des parenthèses si besoin."},
-  nombres:{cls:"5e", pack:"5e", store:"staal-nombres5-done", titre:"Le labyrinthe des nombres",
-    carte:{tag:"Programmation", h:"Le labyrinthe des nombres", p:"Le robot transporte un nombre : programme les calculs qui ouvrent les portes à code."},
+  nombres:{cls:"5e", pack:"5e", store:"staal-nombres5-done", titre:"Programmation",
+    carte:{tag:"Programmation", h:"Programmation", p:"Programme des robots avec des blocs, comme dans Scratch : le labyrinthe des nombres en séance, puis le labyrinthe des nombres, le robot peintre, le jardinier et le livreur en autonomie."},
     seances:[
       {titre:"Les programmes de calcul", phrase:"Le robot calcule en avançant : tu choisis les bons calculs, dans le bon ordre, et tu retrouves des nombres de départ.", niv:[0,36,1,2,37,15,3,42,38,43,4,39,5,16,40,41],
        appris:["Un programme de calcul transforme un nombre, étape par étape.", "L'ordre des calculs compte : « ajouter 2 puis multiplier par 2 » ne donne pas le même résultat que l'inverse.", "Pour retrouver le nombre de départ, on remonte le programme à l'envers, avec les calculs inverses."]},
       {titre:"Des boucles et des formules", phrase:"Tu répètes des calculs avec la boucle « répéter », puis tu écris des programmes qui marchent pour n'importe quel nombre de départ.", niv:[44,6,7,45,8,46,17,9,47,10,48,11,12],
        appris:["La boucle « répéter » refait des calculs : multiplier 4 fois de suite par 2, c'est multiplier par 16.", "Une formule donne le résultat pour n'importe quel nombre de départ.", "Dans 3 × (x + 2), on calcule d'abord la parenthèse."]},
     ],
-    libre:{titre:"20 niveaux pour aller plus loin", phrase:"20 niveaux, du plus facile au plus difficile : des calculs au bon moment, des nombres à virgule, des formules, des boucles dans des boucles, trois défis, et un niveau sous zéro pour finir.", niv:[23,18,24,26,27,28,29,19,30,31,22,21,32,20,33,34,13,35,14,25],
+    libre:{nom:"Le labyrinthe des nombres", titre:"20 niveaux pour aller plus loin", phrase:"20 niveaux, du plus facile au plus difficile : des calculs au bon moment, des nombres à virgule, des formules, des boucles dans des boucles, trois défis, et un niveau sous zéro pour finir.", niv:[23,18,24,26,27,28,29,19,30,31,22,21,32,20,33,34,13,35,14,25],
        appris:["Un calcul doit être fait avant que le robot arrive devant la porte.", "On peut mélanger déplacements, virages, calculs et boucles.", "Multiplier par 0 donne toujours 0 ; en ajoutant 2 ou en multipliant par 3, un nombre impair reste impair.", "5 × x + 10 et 5 × (x + 2) donnent toujours le même résultat ; 3 × (x + 4) + 3 × x se réduit en 6 × x + 12."]},
     secret:{titre:"Les niveaux secrets", apres:"s1", mot:"ROBOT", badge:"Maître du labyrinthe", niv:[49,50,51,52,53],
        phrase:"Cinq niveaux cachés, tous dans le noir, pour ceux qui ont réussi toute la séance 1 : des culs-de-sac, un miroir, trois portes, un code effacé… et une nuit sans lune.",
@@ -1849,11 +1852,13 @@ async function chargerMoteur(J, complet){
   else { if(complet){ await loadJS("lib/blockly/blockly_compressed.js"); await loadJS("lib/blockly/fr.js"); } await loadJS("data/laby.js"); }
 }
 function outil(jeu){
+  if(JEUX[jeu].parent){ location.replace("#"+JEUX[jeu].parent); return; }
   const J=JEUX[jeu], C=CLASSES[J.cls], d=faits(J), U=UNITE(J);
+  const enfants=Object.keys(JEUX).filter(k=>JEUX[k].parent===jeu), autos=enfants.length ? [jeu, ...enfants].filter(k=>JEUX[k].libre) : [];
   document.documentElement.style.setProperty("--c", C.couleur);
   crumbs.innerHTML = `<a href="#accueil">Accueil</a><span aria-hidden="true">›</span><a href="#${J.cls}">${C.nom}</a><span aria-hidden="true">›</span><span>${J.titre}</span>`;
   const n=J.seances.length;
-  const intro = !n ? "Des niveaux à faire en autonomie, quand tu veux, en classe ou chez toi." : n>1 ? `${n===2?"Deux":n} séances d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":""}.`
+  const intro = autos.length ? `${n===2?"Deux séances":n>1?n+" séances":"Une séance"} d'une heure en salle informatique, avec M. Staal, puis plusieurs jeux « En autonomie » pour t'entraîner quand tu veux.` : !n ? "Des niveaux à faire en autonomie, quand tu veux, en classe ou chez toi." : n>1 ? `${n===2?"Deux":n} séances d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":""}.`
     : `Une séance d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":". Tu peux la refaire chez toi quand tu veux"}.`;
   const bloc = (S, sid) => { const libre=sid==="libre", tot=S.niv.length, ok=S.niv.filter(i=>d.includes(i)).length;
     return `<a class="seance${libre?" libre":""}" href="#${jeu}/${sid}">
@@ -1862,7 +1867,11 @@ function outil(jeu){
       <p class="sphr">${libre?"Pour t'entraîner ou t'amuser chez toi, quand tu veux. ":""}${S.phrase}</p>
       <div class="sft"><span class="sprog${ok===tot?" ok":""}">${ok===tot?`Tout est réussi : ${tot} sur ${tot} ✓`:ok?`${reussis(ok,J)} sur ${tot}`:`${tot} ${U[1]}`}</span><span class="btn primary">${ok===tot?"Revoir":ok?"Continuer":"Commencer"} →</span></div></a>`; };
   app.innerHTML = `<div class="head"><span class="eyebrow">Informatique · ${J.eyebrow||(J.tab?"tableur":"programmation")}</span><h1>${J.carte.h}</h1><p>${intro}</p></div>
-    <div class="seances">${J.seances.map((S,i)=>bloc(S,"s"+(i+1))).join("")}${J.libre?bloc(J.libre,"libre"):""}${ZONES(J).filter(Z=>secretOuvert(J,Z)).map(Z=>`<a class="seance sk-carte" href="#${jeu}/${Z.id}"><div class="shd"><span class="snum">${nomSeance(J,Z.id)}</span><span class="pastille">${secretFini(J,Z)?"Badge : "+esc(Z.badge):"Accès réservé"}</span></div><h2>${esc(Z.titre)}</h2><p class="sphr">Tu as trouvé le passage secret de la séance ${Z.apres.slice(1)}. Garde-le pour toi !</p><div class="sk-mot sk-mini">${skLettres(Z,d)}</div><div class="sft"><span class="sprog">${Z.niv.filter(i=>d.includes(i)).length} sur ${Z.niv.length}</span><span class="btn primary">Entrer →</span></div></a>`).join("")}</div>`;
+    <div class="seances">${J.seances.map((S,i)=>bloc(S,"s"+(i+1))).join("")}${J.libre&&!autos.length?bloc(J.libre,"libre"):""}${ZONES(J).filter(Z=>secretOuvert(J,Z)).map(Z=>`<a class="seance sk-carte" href="#${jeu}/${Z.id}"><div class="shd"><span class="snum">${nomSeance(J,Z.id)}</span><span class="pastille">${secretFini(J,Z)?"Badge : "+esc(Z.badge):"Accès réservé"}</span></div><h2>${esc(Z.titre)}</h2><p class="sphr">Tu as trouvé le passage secret de la séance ${Z.apres.slice(1)}. Garde-le pour toi !</p><div class="sk-mot sk-mini">${skLettres(Z,d)}</div><div class="sft"><span class="sprog">${Z.niv.filter(i=>d.includes(i)).length} sur ${Z.niv.length}</span><span class="btn primary">Entrer →</span></div></a>`).join("")}</div>
+    ${autos.length?`<h2 class="infoh">En autonomie</h2><p class="where">Quand tu veux, en classe ou chez toi, pour t'entraîner ou t'amuser.</p><div class="seances sauto">${autos.map(k=>{ const A=JEUX[k], S=A.libre, dd=faits(A), tot=S.niv.length, ok=S.niv.filter(i=>dd.includes(i)).length;
+      return `<a class="seance libre" href="#${k}/libre">${ILL(k)}<div class="shd"><span class="snum">En autonomie</span><span class="pastille">${tot} niveaux</span></div>
+      <h2>${esc(S.nom||S.titre)}</h2><p class="sphr">${S.phrase}</p>
+      <div class="sft"><span class="sprog${ok===tot?" ok":""}">${ok===tot?`Tout est réussi : ${tot} sur ${tot} ✓`:ok?`${reussis(ok,A)} sur ${tot}`:`${tot} ${U[1]}`}</span><span class="btn primary">${ok===tot?"Revoir":ok?"Continuer":"Commencer"} →</span></div></a>`; }).join("")}</div>`:""}`;
 }
 function seancePage(jeu, sid){
   const J=JEUX[jeu], C=CLASSES[J.cls], S=seanceDe(J,sid), libre=sid==="libre", nom=nomSeance(J,sid), U=UNITE(J), tot=S.niv.length;
@@ -1870,7 +1879,7 @@ function seancePage(jeu, sid){
   if(/^secret2?$/.test(sid) && !secretOuvert(J,S)){ secretRefus(jeu, sid); return; }
   document.documentElement.classList.toggle("secret", secret);
   document.documentElement.style.setProperty("--c", secret ? "#ff6a1a" : C.couleur);
-  crumbs.innerHTML = `<a href="#accueil">Accueil</a><span aria-hidden="true">›</span><a href="#${J.cls}">${C.nom}</a><span aria-hidden="true">›</span><a href="#${jeu}">${J.titre}</a><span aria-hidden="true">›</span><span>${nom}</span>`;
+  crumbs.innerHTML = `<a href="#accueil">Accueil</a><span aria-hidden="true">›</span><a href="#${J.cls}">${C.nom}</a><span aria-hidden="true">›</span><a href="#${J.parent||jeu}">${(J.parent?JEUX[J.parent]:J).titre}</a><span aria-hidden="true">›</span><span>${J.parent?J.libre.nom:nom}</span>`;
   app.innerHTML = (secret ? skBraises() + `<div class="head shead"><span class="eyebrow">Zone secrète · accès réservé</span><h1>${esc(S.titre)}</h1><p>${S.phrase}</p></div>`
     : `<div class="head shead"><span class="eyebrow">${J.carte.h} · ${libre?"quand tu veux, chez toi":"1 h en salle informatique"}</span><h1>${(libre?"En autonomie":nom)+" · "+esc(S.titre)}</h1><p>${S.phrase}</p><p class="sintro">${J.intro}</p></div>`) + `
     <div class="sbarw">${secret ? skTitre(S) : `<span class="sfs-t">${J.carte.h}<b>${libre?"En autonomie":nom}</b></span>`}<div class="sbar${libre?" libre":""}" id="sbar" aria-live="polite"></div><button class="btn primary sfs-go" id="sfsgo" type="button" aria-pressed="false"></button></div>
@@ -2005,7 +2014,7 @@ function bilan(jeu, sid, d, direct){
         <div class="sfinbtns"><button class="btn primary" type="button" data-x>D'accord</button></div>`
       : `<h2 id="sfint">${libre?"Bravo, tu as tout réussi !":"Séance terminée !"}</h2><p>Tu as réussi ${tot>1?`les ${tot} ${U[1]}`:`la ${U[0]}`} ${libre?"en autonomie":"de la séance"}. Bravo !</p>
         ${plus}<h3>${libre?"Ce que tu sais faire maintenant":"Ce que tu as appris"}</h3><ul>${S.appris.map(a=>`<li>${a}</li>`).join("")}</ul>
-        <div class="sfinbtns">${suite?`<a class="btn primary" href="${suite[0]}">${suite[1]} →</a>`:""}<a class="btn${suite||plus?"":" primary"}" href="#${jeu}">Retour à la page des séances</a><button class="btn" type="button" data-x>Revoir les ${U[1]}</button></div>`)
+        <div class="sfinbtns">${suite?`<a class="btn primary" href="${suite[0]}">${suite[1]} →</a>`:""}<a class="btn${suite||plus?"":" primary"}" href="#${J.parent||jeu}">Retour à la page ${J.parent?"Programmation":"des séances"}</a><button class="btn" type="button" data-x>Revoir les ${U[1]}</button></div>`)
     + `</div>`;
   const fermer=()=>{ box.remove(); document.removeEventListener("keydown", esc1); };
   const esc1=e=>{ if(e.key==="Escape") fermer(); };
