@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La fête foraine des révisions — 6e · Décimaux et médiatrice</title>
+<!-- Séance BOOST « La fête foraine des révisions » — 6e, chapitres 5 (nombres décimaux) et 6 (médiatrice et triangles).
+     Fichier autonome : aucun compte, aucun prénom, aucune donnée envoyée.
+     Seuls les tickets gagnés sont gardés dans le navigateur de l'élève (localStorage). -->
+<style>
+@font-face{font-family:Lexend;font-weight:400;src:url(../lib/fonts/lexend-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:500;src:url(../lib/fonts/lexend-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:600;src:url(../lib/fonts/lexend-latin-600-normal.woff2) format("woff2")}
+:root{--ink:#1d2340;--muted:#5b6283;--bg:#fff8ec;--card:#ffffff;--line:#e6dcc6;--red:#e0433a;--yel:#ffc93c;--teal:#14a39a;--blue:#2f6fd6;--pur:#7d4cc9;--ok:#1f9d55;--ko:#d23b3b;--okbg:#e5f6ec;--kobg:#fdeaea}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Lexend,Arial,sans-serif;font-size:20px;line-height:1.5;color:var(--ink);background:var(--bg);min-height:100vh;padding-bottom:80px}
+button{font:inherit;color:inherit;cursor:pointer}
+.bunting{height:34px;background:
+  linear-gradient(135deg,transparent 50%,var(--bg) 50%) 0 0/34px 34px repeat-x,
+  repeating-linear-gradient(90deg,var(--red) 0 34px,var(--yel) 34px 68px,var(--teal) 68px 102px,var(--blue) 102px 136px)}
+.wrap{max-width:1040px;margin:0 auto;padding:12px 18px}
+h1{font-weight:600;font-size:38px;line-height:1.15;margin:10px 0 4px}
+h2{font-weight:600;font-size:28px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tk{display:inline-flex;align-items:center;gap:8px;background:var(--yel);border:2px solid var(--ink);border-radius:12px;padding:4px 14px;font-weight:600;box-shadow:3px 3px 0 var(--ink)}
+.tk svg{width:26px;height:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:14px}
+.stand{position:relative;text-align:left;background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:0;overflow:hidden;box-shadow:4px 4px 0 var(--ink);transition:transform .12s}
+.stand:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.stand .roof{height:22px;background:repeating-linear-gradient(90deg,var(--c) 0 26px,#fff 26px 52px);border-bottom:2px solid var(--ink)}
+.stand .in{padding:12px 16px 14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center}
+.stand .ic{font-size:46px;line-height:1;text-align:center}
+.stand h3{margin:0;font-size:22px;font-weight:600}
+.stand p{margin:2px 0 0;font-size:16px;color:var(--muted);line-height:1.35}
+.stand .md{position:absolute;top:30px;right:10px;font-size:15px;font-weight:600;border-radius:999px;padding:1px 10px;border:2px solid var(--ink);background:#fff}
+.md.or{background:#ffd84d}.md.argent{background:#dfe4ee}.md.bronze{background:#f0b583}
+.boss{grid-column:1/-1}
+.panel{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:18px 20px;box-shadow:4px 4px 0 var(--ink);margin-top:14px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.back{background:#fff;border:2px solid var(--ink);border-radius:999px;padding:4px 16px;font-weight:600}
+.dots{display:flex;gap:6px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:#fff;display:block}
+.dots i.ok{background:var(--ok)}.dots i.ko{background:var(--ko)}.dots i.cur{background:var(--yel)}
+.q{font-size:24px;font-weight:500;margin:6px 0 12px}
+.ch{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.ch button,.btn{min-width:120px;min-height:56px;padding:6px 18px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:22px;font-weight:500;box-shadow:3px 3px 0 var(--ink)}
+.ch button:hover:not(:disabled),.btn:hover{background:#fff4d6}
+.ch button.good{background:var(--okbg);border-color:var(--ok);box-shadow:3px 3px 0 var(--ok)}
+.ch button.bad{background:var(--kobg);border-color:var(--ko);box-shadow:3px 3px 0 var(--ko)}
+.ch button:disabled{cursor:default}
+.btn.go{background:var(--teal);color:#fff}
+.btn.go:hover{background:#0f8a82}
+.fb{margin-top:14px;border-radius:14px;padding:12px 16px;border:2px solid}
+.fb.ok{background:var(--okbg);border-color:var(--ok)}.fb.ko{background:var(--kobg);border-color:var(--ko)}
+.fb b.t{display:block;font-size:22px}
+.fb .nx{margin-top:10px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.1;margin:0 3px;font-size:.92em}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
+.fr>span:last-child{padding:0 3px}
+svg text{font-family:Lexend,Arial,sans-serif}
+.axis{width:100%;height:auto;display:block;touch-action:manipulation}
+.axis.aim{cursor:crosshair}
+/* chamboule-tout */
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}
+.pairs .col{display:grid;gap:10px;align-content:start}
+.can{min-height:62px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:21px;padding:6px 10px;box-shadow:3px 3px 0 var(--ink)}
+.can.sel{background:var(--yel)}
+.can.done{background:var(--okbg);border-color:var(--ok);box-shadow:none;opacity:.55;cursor:default}
+.can.shake{animation:sh .35s}
+@keyframes sh{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.lives{font-weight:600}
+/* karts */
+.track{display:grid;gap:10px;margin:8px 0}
+.kart{display:flex;align-items:center;gap:12px;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:6px 14px;font-size:24px;font-weight:500;box-shadow:3px 3px 0 var(--ink);text-align:left}
+.kart .car{font-size:34px}
+.kart.placed{opacity:.35;box-shadow:none;cursor:default}
+.podium{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:62px;border:2px dashed var(--muted);border-radius:14px;padding:6px 10px;margin:6px 0}
+.podium span.p{border:2px solid var(--ink);border-radius:10px;background:var(--yel);padding:2px 12px;font-size:22px}
+.podium span.p.bad{background:var(--kobg);border-color:var(--ko)}
+.podium .sign{font-size:22px;font-weight:600}
+/* pêche */
+.pond{position:relative;height:330px;border:2px solid var(--ink);border-radius:20px;overflow:hidden;background:linear-gradient(#8fd6f2,#3fa7d6)}
+.pond .wave{position:absolute;left:0;right:0;height:16px;background:radial-gradient(circle at 10px -4px,transparent 12px,rgba(255,255,255,.45) 13px) 0 0/40px 16px repeat-x}
+.duck{position:absolute;width:150px;height:96px;border:0;background:none;padding:0}
+.duck svg{width:150px;height:96px;display:block;overflow:visible}
+.duck .lab{position:absolute;left:0;right:0;top:57px;height:28px;line-height:28px;text-align:center;font-size:22px;font-weight:600;color:var(--ink);pointer-events:none}
+.duck.good svg .body{fill:#7be3a0}.duck.bad svg .body{fill:#f59a9a}
+/* figures */
+.figs{display:flex;gap:14px;flex-wrap:wrap}
+.figs button{padding:6px;background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink)}
+.figs button.good{background:var(--okbg);border-color:var(--ok)}.figs button.bad{background:var(--kobg);border-color:var(--ko)}
+.figs svg{display:block;width:230px;height:170px}
+.center{text-align:center}
+.medal{font-size:84px;line-height:1}
+.coaster{width:100%;height:auto;display:block;margin:4px 0 8px}
+.small{font-size:16px;color:var(--muted)}
+.legend{font-size:17px;color:var(--muted);margin-top:4px}
+@media (max-width:640px){body{font-size:18px}h1{font-size:30px}.q{font-size:21px}.pairs{gap:10px}.can{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.stand,.can{transition:none;animation:none}}
+#laats-bar{position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;gap:8px;font-family:Arial,sans-serif}
+#laats-bar a,#laats-bar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid #15213b;background:#ffffff;color:#15213b;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;box-shadow:0 2px 8px rgba(21,33,59,.25)}
+#laats-bar a:hover,#laats-bar button:hover{background:#fff4d6}
+#laats-bar svg{width:18px;height:18px}
+</style>
+</head>
+<body>
+<div class="bunting" aria-hidden="true"></div>
+<main class="wrap" id="app"></main>
+
+<div id="laats-bar">
+  <a href="../index.html#boost-6e" aria-label="Retour aux séances BOOST"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Retour</a>
+  <button type="button" id="laats-fs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Plein écran</span></button>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ================= outils ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const NB = " ";
+const ent = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+/* Les nombres sont stockés en MILLIÈMES (entiers) : aucune erreur d'arrondi. */
+function F(k){ const a = Math.floor(k / 1000), r = k % 1000; let s = ent(a); if (r) s += "," + String(r).padStart(3, "0").replace(/0+$/, ""); return s; }
+function Fx(k, n){ const a = Math.floor(k / 1000), r = String(k % 1000).padStart(3, "0").slice(0, n); return n ? ent(a) + "," + r : ent(a); }
+const fr = (n, d) => `<span class="fr"><span>${ent(n)}</span><span>${ent(d)}</span></span>`;
+const fracDec = k => k % 100 === 0 ? fr(k / 100, 10) : k % 10 === 0 ? fr(k / 10, 100) : fr(k, 1000);
+const NOMS = ["dixième", "centième", "millième"];
+function digits(k){ const r = k % 1000; return [Math.floor(r / 100), Math.floor(r / 10) % 10, r % 10]; }
+function decomp(k){ const a = Math.floor(k / 1000), d = digits(k), t = []; if (a) t.push(ent(a)); d.forEach((x, i) => { if (x) t.push(fr(x, [10, 100, 1000][i])); }); return t.length >= 2 ? t.join(" + ") : null; }
+function phrase(k){ const a = Math.floor(k / 1000), d = digits(k), t = []; if (a) t.push(a + (a > 1 ? " unités" : " unité")); d.forEach((x, i) => { if (x) t.push(x + " " + NOMS[i] + (x > 1 ? "s" : "")); }); if (t.length < 2) return null; return t.length === 2 ? t.join(" et ") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1]; }
+function autres(k){ const w = []; if (k % 1000) w.push(fracDec(k)); const dc = decomp(k); if (dc) w.push(dc); const ph = phrase(k); if (ph) w.push(ph);
+  if (k % 100 === 0 && k % 1000) w.push(ent(k / 100) + " dixièmes"); else if (k % 10 === 0 && k % 100) w.push(ent(k / 10) + " centièmes"); else if (k % 10) w.push(ent(k) + " millièmes"); return w; }
+/* choisit n valeurs distinctes dans une liste */
+function distinct(list, n, excl = []){ const s = new Set(excl), o = []; for (const x of shuf(list)) { if (x >= 0 && !s.has(x)) { s.add(x); o.push(x); if (o.length === n) break; } } return o; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ================= sauvegarde (facultative) ================= */
+const KEY = "laats-fete56";
+let SAVE = {};
+try { SAVE = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { SAVE = {}; }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
+
+/* ================= générateurs de questions ================= */
+/* Une question QCM : {q, figure?, choix:[{h, ok}], expl} */
+function qcm(q, bon, faux, expl, extra = {}){ return Object.assign({ q, choix: shuf([{ h: bon, ok: true }, ...faux.map(h => ({ h, ok: false }))]), expl }, extra); }
+
+/* ---- demi-droite graduée ---- */
+function axeConf(){
+  const t = pick(["c", "c", "d", "c5", "m"]);
+  if (t === "c") { const s = R(1, 15) * 1000 + R(0, 7) * 100; return { start: s, step: 10, n: 20, lab: 10 }; }
+  if (t === "d") { const s = R(0, 40) * 1000; return { start: s, step: 100, n: 20, lab: 10 }; }
+  if (t === "c5") { const s = R(0, 20) * 1000; return { start: s, step: 200, n: 15, lab: 5 }; }
+  const s = R(1, 9) * 1000 + R(0, 9) * 100 + R(0, 7) * 10; return { start: s, step: 1, n: 20, lab: 10 };
+}
+function axeSVG(A, opt = {}){
+  const W = 900, H = 150, x0 = 40, x1 = 860, y = 92, dx = (x1 - x0) / A.n;
+  let s = `<svg class="axis${opt.aim ? " aim" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Demi-droite graduée">`;
+  s += `<line x1="${x0 - 20}" y1="${y}" x2="${x1 + 26}" y2="${y}" stroke="#1d2340" stroke-width="3"/><polygon points="${x1 + 34},${y} ${x1 + 20},${y - 8} ${x1 + 20},${y + 8}" fill="#1d2340"/>`;
+  for (let i = 0; i <= A.n; i++) { const x = x0 + i * dx, big = i % A.lab === 0; s += `<line x1="${x}" y1="${y - (big ? 16 : 9)}" x2="${x}" y2="${y + (big ? 16 : 9)}" stroke="#1d2340" stroke-width="${big ? 3 : 2}"/>`;
+    if (big) s += `<text x="${x}" y="${y + 44}" text-anchor="middle" font-size="24" font-weight="600" fill="#1d2340">${F(A.start + i * A.step)}</text>`; }
+  if (opt.ballon != null) { const x = x0 + opt.ballon * dx; s += `<g><line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y - 40}" stroke="#7d4cc9" stroke-width="2"/><ellipse cx="${x}" cy="${y - 58}" rx="15" ry="19" fill="#e0433a" stroke="#1d2340" stroke-width="2"/><circle cx="${x}" cy="${y}" r="6" fill="#e0433a" stroke="#1d2340" stroke-width="2"/></g>`; }
+  (opt.marks || []).forEach(m => { const x = x0 + m.i * dx; s += `<g><circle cx="${x}" cy="${y}" r="9" fill="${m.c}" stroke="#1d2340" stroke-width="2"/>${m.t ? `<text x="${x}" y="${y - 22}" text-anchor="middle" font-size="20" font-weight="600" fill="${m.c}">${m.t}</text>` : ""}</g>`; });
+  return s + `</svg>`;
+}
+function lireTraps(A, i){ const v = A.start + i * A.step, c = [A.start + i * A.step / 10, A.start + (i + 1) * A.step, A.start + (i - 1) * A.step];
+  if (A.step !== 100) c.push(A.start + i * 100); if (A.step !== 10) c.push(A.start + i * 10); if (A.step === 200) c.push(A.start + i * 500);
+  return distinct(c.filter(x => Number.isInteger(x)), 3, [v]); }
+function gLire(){ const A = axeConf(); let i; do { i = R(1, A.n - 1); } while (i % A.lab === 0);
+  const v = A.start + i * A.step, tr = lireTraps(A, i);
+  return qcm("Quelle est l'abscisse du point marqué par le ballon ?", F(v), tr.map(F),
+    `Entre ${F(A.start)} et ${F(A.start + A.lab * A.step)}, il y a ${A.lab} graduations : une graduation vaut ${F(A.step)}. Le ballon est ${i} graduation${i > 1 ? "s" : ""} après ${F(A.start)}, donc son abscisse est ${F(v)}.`,
+    { fig: axeSVG(A, { ballon: i }) }); }
+function gValeur(){ const A = axeConf(); const tr = distinct([1, 10, 100, 200, 500, 1000], 3, [A.step]);
+  return qcm("Que vaut une graduation sur cette demi-droite ?", F(A.step), tr.map(F),
+    `De ${F(A.start)} à ${F(A.start + A.lab * A.step)}, on avance de ${F(A.lab * A.step)} en ${A.lab} graduations. Une graduation vaut donc ${F(A.step)}.`,
+    { fig: axeSVG(A) }); }
+
+/* ---- comparer / arrondir / encadrer / intercaler / chiffres ---- */
+function gArrondi(){
+  const t = pick(["d", "d", "u", "c"]);
+  if (t === "c") { let k; do { k = R(1, 30) * 1000 + R(1, 999); } while (k % 10 === 0 || k % 10 === 5 || (Math.round(k / 10) * 10) % 100 === 0);
+    const ans = Math.round(k / 10) * 10, tr = Math.floor(k / 10) * 10, alt = ans === tr ? tr + 10 : tr;
+    const f = distinct([alt, Math.round(k / 100) * 100, k - k % 1000 + (k % 10) * 10, ans + 100], 3, [ans]);
+    return qcm(`Quel est l'arrondi au centième de <b>${F(k)}</b> ?`, Fx(ans, 2), f.map(x => F(x)),
+      `On regarde le chiffre des millièmes de ${F(k)} : c'est ${k % 10}. ${k % 10 >= 5 ? "Il est supérieur ou égal à 5, on arrondit au-dessus" : "Il est inférieur à 5, on garde le centième"} : ${Fx(ans, 2)}.`); }
+  if (t === "u") { let k; do { k = R(1, 40) * 1000 + R(1, 999); } while (k % 1000 === 500 || k % 100 === 0 || k % 1000 < 100);
+    const ans = Math.round(k / 1000) * 1000, tr = Math.floor(k / 1000) * 1000, alt = ans === tr ? tr + 1000 : tr;
+    const f = distinct([alt, Math.round(k / 100) * 100, ans + 2000, k - k % 100, ans - 2000], 3, [ans]);
+    return qcm(`Quel est l'arrondi à l'unité de <b>${F(k)}</b> ?`, F(ans), f.map(F),
+      `On regarde le chiffre des dixièmes de ${F(k)} : c'est ${digits(k)[0]}. ${digits(k)[0] >= 5 ? "Il est supérieur ou égal à 5, on arrondit à l'unité au-dessus" : "Il est inférieur à 5, on garde l'unité"} : ${F(ans)}.`); }
+  let k; do { k = R(1, 40) * 1000 + R(1, 999); } while (k % 100 === 0 || k % 100 === 50 || Math.round(k / 100) % 10 === 0);
+  const ans = Math.round(k / 100) * 100, tr = Math.floor(k / 100) * 100, alt = ans === tr ? tr + 100 : tr;
+  const f = distinct([alt, Math.round(k / 1000) * 1000, (k % 10 && k % 10 !== 5) ? Math.round(k / 10) * 10 : ans + 1000, ans + 1000, k - k % 1000 + digits(k)[1] * 100], 3, [ans]);
+  return qcm(`Quel est l'arrondi au dixième de <b>${F(k)}</b> ?`, F(ans), f.map(F),
+    `On regarde le chiffre des centièmes de ${F(k)} : c'est ${digits(k)[1]}. ${digits(k)[1] >= 5 ? "Il est supérieur ou égal à 5, on arrondit au dixième au-dessus" : "Il est inférieur à 5, on garde le dixième"} : ${F(ans)}.`);
+}
+function gEncadre(){ let k; do { k = R(1, 30) * 1000 + R(1, 999); } while (k % 100 === 0);
+  const lo = Math.floor(k / 100) * 100, hi = lo + 100;
+  if (Math.random() < .5) { const f = distinct([hi, lo - 100, Math.floor(k / 10) * 10, lo + 1000], 3, [lo]);
+    return qcm(`Complète l'encadrement au dixième : <b>…… &lt; ${F(k)} &lt; ${Fx(hi, 1)}</b>`, Fx(lo, 1), f.map(x => x % 100 ? Fx(x, 2) : Fx(x, 1)),
+      `${F(k)} est entre ${Fx(lo, 1)} et ${Fx(hi, 1)} : ce sont deux nombres consécutifs à un chiffre après la virgule.`); }
+  const f = distinct([lo, hi + 100, Math.floor(k / 10) * 10 + 10, lo + 1000], 3, [hi]);
+  return qcm(`Complète l'encadrement au dixième : <b>${Fx(lo, 1)} &lt; ${F(k)} &lt; ……</b>`, Fx(hi, 1), f.map(x => x % 100 ? Fx(x, 2) : Fx(x, 1)),
+    `Après ${Fx(lo, 1)}, le nombre suivant à un chiffre après la virgule est ${Fx(hi, 1)}, et ${F(k)} est bien entre les deux.`); }
+function gIntercale(){ const a = R(1, 20), t = R(0, 9), L = a * 1000 + t * 100, U = L + 100;
+  const ans = L + R(1, 9) * 10 + (Math.random() < .4 ? R(1, 9) : 0);
+  const f = distinct([L - R(1, 9) * 10, U + R(1, 9) * 10, t ? a * 1000 + t * 10 + 5 : (a + 1) * 1000 + 50, L + 1000 + R(1, 9) * 10, U + 1000], 3, [ans]);
+  return qcm(`Quel nombre est compris entre <b>${F(L)}</b> et <b>${F(U)}</b> ?`, F(ans), f.map(F),
+    `${F(L)} = ${Fx(L, 2)} et ${F(U)} = ${Fx(U, 2)}. Les nombres compris entre les deux commencent par ${Fx(L, 1)}… : par exemple ${F(ans)}.`); }
+function gChiffre(){ let k, ds; do { k = R(1, 99) * 1000 + R(1, 999); ds = (ent(Math.floor(k / 1000)) + String(k % 1000).padStart(3, "0")).split(""); } while (new Set(ds).size !== ds.length || k % 10 === 0);
+  const r = R(0, 2), bon = digits(k)[r], f = distinct(ds.map(Number).concat([R(0, 9), R(0, 9), R(0, 9)]), 3, [bon]);
+  return qcm(`Dans <b>${F(k)}</b>, quel est le chiffre des ${NOMS[r]}s ?`, String(bon), f.map(String),
+    `Après la virgule : ${digits(k).map((d, i) => `${d} ${NOMS[i]}${d > 1 ? "s" : ""}`).join(", ")}. Le chiffre des ${NOMS[r]}s est ${bon}.`); }
+function gNombreDe(){ let k; do { k = R(10, 99) * 1000 + R(1, 999); } while (k % 10 === 0);
+  if (Math.random() < .6) { const bon = Math.floor(k / 100), f = [String(digits(k)[0]), ent(Math.floor(k / 1000)), ent(Math.floor(k / 10)), F(k * 10)];
+    return qcm(`Combien y a-t-il de <b>dixièmes</b> en tout dans <b>${F(k)}</b> ?`, ent(bon), distinctS(f, 3, ent(bon)),
+      `1 unité = 10 dixièmes, donc ${F(k)} contient ${ent(bon)} dixièmes (on s'arrête au chiffre des dixièmes). Attention : le <i>chiffre</i> des dixièmes est ${digits(k)[0]}, mais le <i>nombre</i> de dixièmes est ${ent(bon)}.`); }
+  const bon = Math.floor(k / 10), f = [String(digits(k)[1]), ent(Math.floor(k / 100)), ent(k), F(k * 100)];
+  return qcm(`Combien y a-t-il de <b>centièmes</b> en tout dans <b>${F(k)}</b> ?`, ent(bon), distinctS(f, 3, ent(bon)),
+    `1 unité = 100 centièmes, donc ${F(k)} contient ${ent(bon)} centièmes (on s'arrête au chiffre des centièmes). Le <i>chiffre</i> des centièmes est ${digits(k)[1]}.`); }
+function distinctS(list, n, bon){ const s = new Set([bon]), o = []; for (const x of shuf(list)) if (!s.has(x)) { s.add(x); o.push(x); if (o.length === n) break; } return o; }
+function gEcriture(){ /* QCM : quelle écriture est égale à … ? */
+  const a = R(1, 9), d = R(1, 9), fam = distinct([a * 1000 + d * 100, a * 1000 + d * 10, a * 1000 + d, a * 1000 + d * 110, a * 10000 + d * 100, d * 1000 + a * 10], 4);
+  const k = fam[0], w = pick(autres(k)), f = fam.slice(1).map(F);
+  return qcm(`Quel nombre est égal à <b>${w}</b> ?`, F(k), f, `${w} = ${F(k)}.`); }
+function gCompare(){ const a = R(1, 20); const c = distinct([90, 900, 99, 950, 100, 901, 190, 909, 9, 990], 2).map(x => a * 1000 + x); const [x, y] = c;
+  const bon = x < y ? "&lt;" : "&gt;", f = [x < y ? "&gt;" : "&lt;", "="];
+  return qcm(`Quel signe faut-il mettre ? <b>${F(x)} …… ${F(y)}</b>`, bon, f,
+    `Même partie entière (${a}). On compare chiffre à chiffre après la virgule : ${Fx(x, 3)} et ${Fx(y, 3)}. Donc ${F(x)} ${bon} ${F(y)}.`); }
+
+/* ---- médiatrice et triangles ---- */
+const LET = ["A", "B", "C", "E", "F", "K", "M", "R", "S", "T"];
+function gSurMed(){ const x = R(2, 7) * 1000 + R(1, 9) * 100, d = Math.floor(x / 1000), u = digits(x)[0];
+  const cas = pick(["eg", "eg0", "zero", "inv", "proche"]); let a = F(x), b, oui;
+  if (cas === "eg") { b = F(x); oui = true; } else if (cas === "eg0") { b = Fx(x, 2); oui = true; }
+  else if (cas === "zero") { b = d + ",0" + u; oui = false; } else if (cas === "inv" && d !== u) { b = u + "," + d; oui = false; } else { b = F(x + 10); oui = false; }
+  if (Math.random() < .5) [a, b] = [b, a];
+  const q = qcm(`M est un point tel que <b>MA = ${a} cm</b> et <b>MB = ${b} cm</b>.<br>M est-il sur la médiatrice du segment [AB] ?`, oui ? "Oui" : "Non", [oui ? "Non" : "Oui"],
+    oui ? `${a} = ${b} : M est à égale distance de A et de B, donc M est sur la médiatrice de [AB].` : `${a} ≠ ${b} : M n'est pas à égale distance de A et de B, donc M n'est pas sur la médiatrice de [AB].`);
+  q.choix.sort((p, r) => (p.h === "Oui" ? -1 : 1)); return q; }
+function gLongueur(){ const ab = R(3, 8) * 1000 + pick([0, 200, 400, 600, 800]); let y; do { y = Math.floor(ab / 2) + R(4, 25) * 100; } while (y === ab);
+  return qcm(`(d) est la médiatrice du segment [AB], avec <b>AB = ${F(ab)} cm</b>.<br>K est un point de (d) avec <b>KA = ${F(y)} cm</b>. Combien mesure KB ?`, F(y) + " cm",
+    [F(ab) + " cm", F(ab / 2) + " cm", "On ne peut pas savoir"],
+    `K est sur la médiatrice de [AB], donc K est à égale distance de A et de B : KB = KA = ${F(y)} cm.`); }
+function gDef(){ const L = [
+  ["La médiatrice d'un segment est la droite…", "perpendiculaire au segment en son milieu", ["parallèle au segment passant par son milieu", "perpendiculaire au segment passant par une extrémité", "qui coupe le segment n'importe où"], "La médiatrice d'un segment est la droite perpendiculaire à ce segment qui passe par son milieu."],
+  ["Si un point est sur la médiatrice de [AB], alors…", "il est à égale distance de A et de B", ["il est forcément le milieu de [AB]", "il est sur le segment [AB]", "il est plus près de A que de B"], "Tout point de la médiatrice de [AB] est à égale distance de A et de B (il n'est pas forcément sur le segment)."],
+  ["Un triangle isocèle a…", "deux côtés de même longueur", ["un angle droit", "trois côtés de longueurs différentes", "deux angles droits"], "Un triangle isocèle a deux côtés de même longueur."],
+  ["Un triangle équilatéral a…", "trois côtés de même longueur", ["deux côtés de même longueur seulement", "un angle droit", "trois angles droits"], "Un triangle équilatéral a ses trois côtés de même longueur."],
+  ["Un triangle rectangle a…", "un angle droit", ["trois côtés de même longueur", "deux angles droits", "deux côtés parallèles"], "Un triangle rectangle a un angle droit."],
+  ["Pour tracer la médiatrice de [AB] au compas, on trace…", "deux arcs de même rayon centrés en A et en B, de chaque côté", ["un seul cercle de centre A", "un arc centré au milieu du segment", "deux arcs de rayons différents"], "On trace, de chaque côté du segment, deux arcs de même rayon centrés en A et en B : leurs points d'intersection sont sur la médiatrice."]];
+  const [q, b, f, e] = pick(L); return qcm(q, b, f, e); }
+function gPerim(){ let a, b; do { a = pick([3000, 3500, 4000, 4500, 5000, 6000, 7000, 7500]); b = pick([2000, 2500, 4000, 5500, 6000, 6500, 8000]); } while (a === b);
+  const [K, E, Fp] = shuf(LET).slice(0, 3), ans = 2 * a + b, f = distinct([a + b, a + 2 * b, 3 * a, 2 * a + 2 * b, 3 * b], 3, [ans]);
+  return qcm(`${K}${E}${Fp} est un triangle <b>isocèle en ${K}</b> avec <b>${K}${E} = ${F(a)} cm</b> et <b>${E}${Fp} = ${F(b)} cm</b>. Quel est son périmètre ?`, F(ans) + " cm", f.map(x => F(x) + " cm"),
+    `Isocèle en ${K} : ${K}${Fp} = ${K}${E} = ${F(a)} cm. Périmètre : ${F(a)} + ${F(a)} + ${F(b)} = ${F(ans)} cm.`); }
+/* triangles codés */
+function rot(p, t){ return [p[0] * Math.cos(t) - p[1] * Math.sin(t), p[0] * Math.sin(t) + p[1] * Math.cos(t)]; }
+function triPts(nat){ let P;
+  if (nat === "iso") { const th = R(38, 80) * Math.PI / 180, l = 1; P = [[0, 0], [l * Math.sin(th / 2), l * Math.cos(th / 2)], [-l * Math.sin(th / 2), l * Math.cos(th / 2)]]; }
+  else if (nat === "equi") P = [[0, 0], [.5, .866], [-.5, .866]];
+  else if (nat === "rect") { const a = 1, b = R(45, 75) / 100; P = [[0, 0], [a, 0], [0, b]]; if (Math.random() < .5) P = [[0, 0], [b, 0], [0, a]]; }
+  else if (nat === "recti") P = [[0, 0], [1, 0], [0, 1]];
+  else { const c = [[0, 0], [1, 0], [R(15, 85) / 100, R(45, 95) / 100]]; P = c; }
+  const t = Math.random() * 2 * Math.PI; return P.map(p => rot(p, t)); }
+function triSVG(nat, w = 300, h = 220, noms){
+  const P = triPts(nat), xs = P.map(p => p[0]), ys = P.map(p => p[1]), m = 46;
+  const sc = Math.min((w - 2 * m) / (Math.max(...xs) - Math.min(...xs)), (h - 2 * m) / (Math.max(...ys) - Math.min(...ys)));
+  const ox = (w - sc * (Math.max(...xs) + Math.min(...xs))) / 2, oy = (h - sc * (Math.max(...ys) + Math.min(...ys))) / 2;
+  const Q = P.map(p => [ox + sc * p[0], oy + sc * p[1]]);
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Triangle codé"><polygon points="${Q.map(p => p.join(",")).join(" ")}" fill="#fff8ec" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/>`;
+  const tick = (i, j) => { const a = Q[i], b = Q[j], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    s += `<line x1="${mx - 10 * nx}" y1="${my - 10 * ny}" x2="${mx + 10 * nx}" y2="${my + 10 * ny}" stroke="#e0433a" stroke-width="3"/>`; };
+  const droit = i => { const a = Q[i], b = Q[(i + 1) % 3], c = Q[(i + 2) % 3], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - a[0], c[1] - a[1]], lu = Math.hypot(...u), lv = Math.hypot(...v), k = 16;
+    const p1 = [a[0] + k * u[0] / lu, a[1] + k * u[1] / lu], p3 = [a[0] + k * v[0] / lv, a[1] + k * v[1] / lv], p2 = [p1[0] + k * v[0] / lv, p1[1] + k * v[1] / lv];
+    s += `<polyline points="${p1.join(",")} ${p2.join(",")} ${p3.join(",")}" fill="none" stroke="#2f6fd6" stroke-width="3"/>`; };
+  if (nat === "iso") { tick(0, 1); tick(0, 2); }
+  if (nat === "equi") { tick(0, 1); tick(1, 2); tick(2, 0); }
+  if (nat === "rect") droit(0);
+  if (nat === "recti") { droit(0); tick(0, 1); tick(0, 2); }
+  if (noms) { const g = [(Q[0][0] + Q[1][0] + Q[2][0]) / 3, (Q[0][1] + Q[1][1] + Q[2][1]) / 3];
+    Q.forEach((p, i) => { const d = Math.hypot(p[0] - g[0], p[1] - g[1]); s += `<text x="${p[0] + 24 * (p[0] - g[0]) / d}" y="${p[1] + 24 * (p[1] - g[1]) / d + 8}" text-anchor="middle" font-size="22" font-weight="600" fill="#1d2340">${noms[i]}</text>`; }); }
+  return s + `</svg>`; }
+const NAT = { iso: "isocèle", equi: "équilatéral", rect: "rectangle", recti: "rectangle isocèle", quel: "quelconque" };
+const NATX = { iso: "Deux côtés sont codés de la même longueur : le triangle est isocèle.", equi: "Les trois côtés sont codés de la même longueur : le triangle est équilatéral.",
+  rect: "Un angle droit est codé (et aucun côté égal) : le triangle est rectangle.", recti: "Un angle droit est codé et les deux côtés de l'angle droit ont la même longueur : le triangle est rectangle isocèle.",
+  quel: "Aucun codage : on ne peut rien affirmer, le triangle est quelconque (le dessin à main levée ne compte pas)." };
+function gNature(){ const nat = pick(["iso", "iso", "equi", "rect", "recti", "quel"]), noms = shuf(LET).slice(0, 3);
+  const q = { q: "Quelle est la nature de ce triangle ? <span class=\"small\">(seul le codage compte)</span>", fig: `<div class="center">${triSVG(nat, 320, 230, noms)}</div>`,
+    choix: Object.keys(NAT).map(k => ({ h: NAT[k], ok: k === nat })), expl: NATX[nat] }; return q; }
+function medFig(kind){ const w = 230, h = 170; let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Figure ${kind}">`;
+  const A = [30, 110], B = [200, 110]; s += `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#1d2340" stroke-width="3"/>`;
+  s += `<text x="${A[0] - 4}" y="${A[1] + 28}" font-size="20" font-weight="600" fill="#1d2340">A</text><text x="${B[0] - 8}" y="${B[1] + 28}" font-size="20" font-weight="600" fill="#1d2340">B</text>`;
+  const tk = (x, n) => { for (let i = 0; i < n; i++) s += `<line x1="${x - 3 + i * 6}" y1="${A[1] - 8}" x2="${x - 3 + i * 6 + 4}" y2="${A[1] + 8}" stroke="#e0433a" stroke-width="2.5"/>`; };
+  if (kind === "ok") { s += `<line x1="115" y1="10" x2="115" y2="160" stroke="#2f6fd6" stroke-width="3"/><polyline points="115,98 127,98 127,110" fill="none" stroke="#1d2340" stroke-width="2"/>`; tk(72, 2); tk(158, 2); }
+  if (kind === "pasperp") { s += `<line x1="85" y1="160" x2="175" y2="10" stroke="#2f6fd6" stroke-width="3"/>`; tk(72, 2); tk(158, 2); }
+  if (kind === "pasmil") { s += `<line x1="80" y1="10" x2="80" y2="160" stroke="#2f6fd6" stroke-width="3"/><polyline points="80,98 92,98 92,110" fill="none" stroke="#1d2340" stroke-width="2"/>`; tk(55, 1); tk(140, 2); }
+  if (kind === "rien") { s += `<line x1="115" y1="10" x2="115" y2="160" stroke="#2f6fd6" stroke-width="3"/>`; }
+  s += `<text x="${kind === "pasperp" ? 180 : kind === "pasmil" ? 88 : 123}" y="${kind === "pasperp" ? 26 : 26}" font-size="18" font-weight="600" fill="#2f6fd6">(d)</text>`;
+  return s + `</svg>`; }
+function gMedFig(){ const ks = shuf(["ok", "pasperp", "pasmil", "rien"]).filter((k, i, a) => k === "ok" || a.indexOf("ok") !== i).slice(0, 3);
+  if (!ks.includes("ok")) ks[0] = "ok"; const K = shuf(ks);
+  return { q: "Sur quelle figure le codage montre-t-il que (d) est la médiatrice de [AB] ?", figs: true,
+    choix: K.map(k => ({ h: medFig(k), ok: k === "ok" })),
+    expl: "Il faut les deux codages : l'angle droit (perpendiculaire) <b>et</b> les deux moitiés codées pareil (milieu)." }; }
+
+/* ================= stands ================= */
+const STANDS = [
+  { id: "tir", nom: "Le tir à la graduation", ic: "🎯", c: "#e0433a", desc: "Lis et place des nombres sur une demi-droite graduée." },
+  { id: "chamb", nom: "Le chamboule-tout des écritures", ic: "🥫", c: "#ffc93c", desc: "Fais tomber les boîtes qui représentent le même nombre." },
+  { id: "kart", nom: "La course de karts", ic: "🏎️", c: "#14a39a", desc: "Range les karts dans le bon ordre." },
+  { id: "peche", nom: "La pêche aux canards", ic: "🦆", c: "#2f6fd6", desc: "Arrondis, encadre, intercale : pêche le bon canard !" },
+  { id: "train", nom: "Le train fantôme de la médiatrice", ic: "👻", c: "#7d4cc9", desc: "Médiatrice, distances et nature des triangles." },
+  { id: "huit", nom: "Le grand huit final", ic: "🎢", c: "#1d2340", desc: "10 questions mélangées, comme le jour de l'évaluation.", boss: true },
+];
+const MAX = { tir: 6, chamb: 6, kart: 6, peche: 6, train: 6, huit: 10 };
+function medaille(id, n){ const m = MAX[id]; if (n >= m) return "or"; if (n >= Math.ceil(m * .7)) return "argent"; if (n >= Math.ceil(m * .4)) return "bronze"; return ""; }
+const MNOM = { or: "Médaille d'or", argent: "Médaille d'argent", bronze: "Médaille de bronze" };
+const MIC = { or: "🥇", argent: "🥈", bronze: "🥉", "": "🎟️" };
+const TICKET = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h26v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z" fill="#ff7a59" stroke="#1d2340" stroke-width="2"/><path d="M12 9v14" stroke="#1d2340" stroke-width="2" stroke-dasharray="2 2"/></svg>`;
+const total = () => STANDS.reduce((s, S) => s + (SAVE[S.id] || 0), 0);
+const app = $("#app");
+
+function accueil(){
+  app.innerHTML = `<div class="top"><div><h1>La fête foraine des révisions</h1><p class="sub">Nombres décimaux · Médiatrice et triangles — de quoi être prêt pour l'évaluation !</p></div>
+    <span class="tk" title="Tickets gagnés (meilleur score de chaque stand)">${TICKET}${total()} / ${Object.values(MAX).reduce((a, b) => a + b, 0)} tickets</span></div>
+    <div class="grid">${STANDS.map(S => { const n = SAVE[S.id], md = n != null ? medaille(S.id, n) : null;
+      return `<button class="stand${S.boss ? " boss" : ""}" data-id="${S.id}" style="--c:${S.c}"><div class="roof"></div>
+      ${n != null ? `<span class="md ${md}">${md ? MIC[md] + " " : ""}${n} / ${MAX[S.id]}</span>` : ""}
+      <div class="in"><div class="ic" aria-hidden="true">${S.ic}</div><div><h3>${S.nom}</h3><p>${S.desc}</p></div></div></button>`; }).join("")}</div>
+    <p class="legend">Gagne des tickets à chaque stand. Tu peux rejouer autant que tu veux : seul ton meilleur score est gardé, sur cet ordinateur.</p>`;
+  app.querySelectorAll(".stand").forEach(b => b.onclick = () => lancer(b.dataset.id));
+  window.scrollTo(0, 0);
+}
+
+/* ---- déroulé générique d'un stand ---- */
+let JEU = null;
+function lancer(id){
+  const S = STANDS.find(s => s.id === id);
+  JEU = { S, i: 0, n: MAX[id], res: [], gen: GEN[id] };
+  etape();
+}
+function entete(){ const J = JEU; return `<div class="bar"><button class="back" id="bk">← La fête</button>
+  <div class="dots" aria-label="Progression">${Array.from({ length: J.n }, (_, i) => `<i class="${J.res[i] === true ? "ok" : J.res[i] === false ? "ko" : i === J.i ? "cur" : ""}"></i>`).join("")}</div>
+  <span class="tk">${TICKET}${J.res.filter(x => x).length}</span></div><h2 style="margin-top:10px">${J.S.ic} ${J.S.nom}</h2>`; }
+function etape(){
+  const J = JEU; if (J.i >= J.n) return fin();
+  J.gen(J.i);
+}
+function cadre(inner){ app.innerHTML = `<div class="panel">${entete()}${inner}<div id="fb"></div></div>`; $("#bk").onclick = accueil; window.scrollTo(0, 0); }
+function verdict(ok, expl, bonneRep){
+  JEU.res[JEU.i] = ok;
+  const d = JEU.S.id === "huit" ? coasterMaj() : null;
+  $("#fb").innerHTML = `<div class="fb ${ok ? "ok" : "ko"}" role="status"><b class="t">${ok ? pick(["Bravo !", "Excellent !", "Bien joué !", "Exact !"]) + " +1 ticket" : "Pas tout à fait…"}</b>
+    ${!ok && bonneRep ? `<div>La bonne réponse : <b>${bonneRep}</b></div>` : ""}<div>${expl}</div>
+    <div class="nx"><button class="btn go" id="nx">${JEU.i + 1 >= JEU.n ? "Voir mon score" : "Suivant →"}</button></div></div>`;
+  $(".dots").innerHTML = Array.from({ length: JEU.n }, (_, i) => `<i class="${JEU.res[i] === true ? "ok" : JEU.res[i] === false ? "ko" : ""}"></i>`).join("");
+  $(".bar .tk").innerHTML = TICKET + JEU.res.filter(x => x).length;
+  const nx = $("#nx"); nx.onclick = () => { JEU.i++; etape(); }; nx.focus({ preventScroll: true }); nx.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+/* QCM classique (boutons) */
+function jouerQCM(Q, avant = ""){
+  cadre(`${avant}<p class="q">${Q.q}</p>${Q.fig || ""}<div class="${Q.figs ? "figs" : "ch"}">${Q.choix.map((c, i) => `<button data-i="${i}">${c.h}</button>`).join("")}</div>`);
+  const bs = app.querySelectorAll(Q.figs ? ".figs button" : ".ch button");
+  bs.forEach(b => b.onclick = () => { const c = Q.choix[+b.dataset.i]; bs.forEach(x => { x.disabled = true; if (Q.choix[+x.dataset.i].ok) x.classList.add("good"); }); if (!c.ok) b.classList.add("bad");
+    verdict(c.ok, Q.expl, Q.figs ? null : Q.choix.find(x => x.ok).h); });
+}
+
+/* ---- stand 1 : tir ---- */
+function standTir(i){
+  const t = [ "lire", "placer", "valeur", "placer", "lire", "placer" ][i];
+  if (t === "lire") return jouerQCM(gLire());
+  if (t === "valeur") return jouerQCM(gValeur());
+  const A = axeConf(); let j; do { j = R(1, A.n - 1); } while (j % A.lab === 0);
+  const v = A.start + j * A.step, enFrac = A.step === 10 && Math.random() < .4;
+  const cible = enFrac ? fr(v / 10, 100) : `<b>${F(v)}</b>`;
+  cadre(`<p class="q">Vise juste ! Clique sur la graduation qui correspond à ${cible}.</p><div id="ax">${axeSVG(A, { aim: true })}</div><p class="small">Astuce : commence par trouver ce que vaut une graduation.</p>`);
+  const svg = $("#ax svg"); let fini = false;
+  svg.addEventListener("click", ev => { if (fini) return; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const k = Math.round((p.x - 40) / ((860 - 40) / A.n)); if (k < 0 || k > A.n) return; fini = true;
+    const ok = k === j, marks = [{ i: j, c: "#1f9d55", t: ok ? "🎯" : F(v) }]; if (!ok) marks.push({ i: k, c: "#d23b3b", t: F(A.start + k * A.step) });
+    $("#ax").innerHTML = axeSVG(A, { marks });
+    verdict(ok, `Une graduation vaut ${F(A.step)}. ${enFrac ? `${fr(v / 10, 100)} = ${F(v)}. ` : ""}${F(v)} est ${j % A.lab} graduation${j % A.lab > 1 ? "s" : ""} après ${F(A.start + (j - j % A.lab) * A.step)}.`); });
+}
+/* ---- stand 2 : chamboule-tout ---- */
+function standChamb(){
+  const a = R(1, 9); let d; do { d = R(1, 9); } while (d === a);
+  const vals = distinct([a * 1000 + d * 100, a * 1000 + d * 10, a * 1000 + d, a * 1000 + d * 110, a * 10000 + d * 100, a * 1000 + d * 101, d * 1000 + a * 10, a * 1000 + d * 11], 6);
+  const G = vals.map(k => ({ k, w: pick(autres(k)) }));
+  let sel = null, err = 0, done = 0;
+  cadre(`<p class="q">Chaque boîte de gauche a sa jumelle à droite : même nombre, autre écriture. Clique sur deux jumelles pour les faire tomber !</p>
+    <p class="lives" id="lv"></p><div class="pairs"><div class="col" id="cg"></div><div class="col" id="cd"></div></div>`);
+  $("#cg").innerHTML = shuf(G).map(g => `<button class="can" data-k="${g.k}" data-c="g">${F(g.k)}</button>`).join("");
+  $("#cd").innerHTML = shuf(G).map(g => `<button class="can" data-k="${g.k}" data-c="d">${g.w}</button>`).join("");
+  const maj = () => { $("#lv").textContent = `Boîtes tombées : ${done} / 6 · Erreurs : ${err}`; }; maj();
+  app.querySelectorAll(".can").forEach(b => b.onclick = () => { if (b.classList.contains("done")) return;
+    if (!sel || sel.dataset.c === b.dataset.c) { if (sel) sel.classList.remove("sel"); sel = b; b.classList.add("sel"); return; }
+    if (sel.dataset.k === b.dataset.k) { sel.classList.remove("sel"); sel.classList.add("done"); b.classList.add("done"); sel.disabled = b.disabled = true; done++; sel = null; maj();
+      if (done === 6) finChamb(err); }
+    else { err++; const s = sel; [s, b].forEach(x => { x.classList.remove("sel", "shake"); void x.offsetWidth; x.classList.add("shake"); }); sel = null; maj(); } });
+  function finChamb(e){ const n = Math.max(0, 6 - e); JEU.res = Array.from({ length: 6 }, (_, i) => i < n); JEU.i = 6;
+    $("#fb").innerHTML = `<div class="fb ${e ? "ko" : "ok"}"><b class="t">Tout est tombé ! ${n} ticket${n > 1 ? "s" : ""}</b><div>${e ? `${e} erreur${e > 1 ? "s" : ""} : chaque erreur coûte un ticket.` : "Aucune erreur, chapeau !"}</div>
+      <div class="small" style="margin-top:6px">${G.map(g => `${F(g.k)} = ${g.w}`).join(" &nbsp;·&nbsp; ")}</div><div class="nx"><button class="btn go" id="nx">Voir mon score</button></div></div>`;
+    $(".dots").innerHTML = JEU.res.map(x => `<i class="${x ? "ok" : "ko"}"></i>`).join(""); $(".bar .tk").innerHTML = TICKET + n;
+    $("#nx").onclick = fin; }
+}
+/* ---- stand 3 : karts ---- */
+function standKart(i){
+  const a = R(2, 15), croiss = i % 2 === 0;
+  const ks = distinct([90, 900, 99, 950, 100, 901, 190, 909, 9, 990, 1000, 905, 59, 509], 4).map(x => a * 1000 + x);
+  const alt = Math.random() < .5 ? R(0, 3) : -1;
+  const ecr = ks.map((k, j) => { if (j !== alt) return F(k); const o = []; if (k % 100 === 0 && k % 1000) o.push(ent(k / 100) + " dixièmes"); if (k % 1000) o.push(fracDec(k)); const dc = decomp(k); if (dc) o.push(dc); return o.length ? pick(o) : F(k); });
+  const ordre = ks.map((k, j) => j).sort((p, q) => croiss ? ks[p] - ks[q] : ks[q] - ks[p]);
+  const CARS = ["🏎️", "🚙", "🚗", "🛻"];
+  cadre(`<p class="q">Clique sur les karts dans l'ordre <b>${croiss ? "croissant (du plus petit au plus grand)" : "décroissant (du plus grand au plus petit)"}</b>.</p>
+    <div class="podium" id="pod"><span class="small">Arrivée :</span></div><div class="track">${ks.map((k, j) => `<button class="kart" data-j="${j}"><span class="car" aria-hidden="true">${CARS[j]}</span>${ecr[j]}</button>`).join("")}</div>`);
+  let pos = 0, fini = false;
+  app.querySelectorAll(".kart").forEach(b => b.onclick = () => { if (fini || b.classList.contains("placed")) return; const j = +b.dataset.j, ok = j === ordre[pos];
+    $("#pod").insertAdjacentHTML("beforeend", `${pos ? `<span class="sign">${croiss ? "&lt;" : "&gt;"}</span>` : ""}<span class="p${ok ? "" : " bad"}">${ecr[j]}</span>`);
+    b.classList.add("placed"); pos++;
+    if (!ok) { fini = true; return verdict(false, `Pour comparer, on écrit tous les nombres avec 3 chiffres après la virgule : ${ks.map(k => Fx(k, 3)).join(" ; ")}.`, ordre.map(o => ecr[o]).join(croiss ? " &lt; " : " &gt; ")); }
+    if (pos === 4) { fini = true; verdict(true, `${ordre.map(o => ecr[o]).join(croiss ? " &lt; " : " &gt; ")}`); } });
+}
+/* ---- stand 4 : pêche aux canards ---- */
+const DUCK = `<svg viewBox="0 0 150 96" aria-hidden="true"><path class="body" d="M8 52 Q10 92 75 92 Q140 92 142 52 Q120 62 96 54 L96 40 Q112 34 108 18 Q104 2 86 4 Q66 8 70 30 L70 54 Q40 62 8 52 Z" fill="#ffd84d" stroke="#1d2340" stroke-width="3"/><path d="M106 16 L126 20 L106 26 Z" fill="#ff8a3d" stroke="#1d2340" stroke-width="2"/><circle cx="92" cy="15" r="3.5" fill="#1d2340"/><rect x="16" y="56" width="118" height="30" rx="10" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg>`;
+let rafId = 0;
+function standPeche(i){
+  const Q = [gArrondi, gIntercale, gEncadre, gNombreDe, gChiffre, gArrondi][i]();
+  /* on complète à 5 canards si possible */
+  cadre(`<p class="q">${Q.q}</p><div class="pond" id="pond"><div class="wave" style="top:96px"></div><div class="wave" style="top:206px"></div><div class="wave" style="top:316px"></div></div><p class="small">Clique sur le bon canard.</p>`);
+  const pond = $("#pond"), W = () => pond.clientWidth, DW = 150, rows = [10, 120, 230];
+  const ducks = Q.choix.map((c, j) => { const b = document.createElement("button"); b.className = "duck"; b.innerHTML = DUCK + `<span class="lab">${c.h}</span>`; b.setAttribute("aria-label", c.h.replace(/<[^>]+>/g, ""));
+    pond.appendChild(b); const row = j % 3; return { b, c, y: rows[row], x: (j * (W() + DW) / Q.choix.length) % (W() + DW) - DW, v: [0.6, -0.5, 0.7][row] }; });
+  let fini = false;
+  cancelAnimationFrame(rafId);
+  const tick = () => { if (fini || !document.body.contains(pond)) return; const L = W() + DW;
+    ducks.forEach(d => { d.x += d.v; if (d.x > W()) d.x -= L; if (d.x < -DW) d.x += L; d.b.style.transform = `translate(${d.x}px,${d.y}px)${d.v < 0 ? "" : ""}`; });
+    rafId = requestAnimationFrame(tick); };
+  ducks.forEach(d => { d.b.style.left = "0"; d.b.style.top = "0"; d.b.onclick = () => { if (fini) return; fini = true; ducks.forEach(e => { if (e.c.ok) e.b.classList.add("good"); }); if (!d.c.ok) d.b.classList.add("bad");
+    verdict(d.c.ok, Q.expl, Q.choix.find(x => x.ok).h); }; });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { ducks.forEach((d, j) => { d.x = 20 + (j % 3) * (W() / 3); d.b.style.transform = `translate(${d.x}px,${d.y}px)`; }); }
+  else tick();
+}
+/* ---- stand 5 : train fantôme ---- */
+function standTrain(i){ const g = [gSurMed, gNature, gLongueur, gMedFig, gNature, pick([gPerim, gDef, gSurMed])][i]; jouerQCM(g()); }
+/* ---- stand 6 : grand huit ---- */
+function coasterSVG(){ const J = JEU, n = J.n; let s = `<svg class="coaster" viewBox="0 0 900 140" role="img" aria-label="Grand huit"><path d="M20 120 C120 120 120 30 220 30 S320 120 420 110 S520 20 620 30 S760 120 880 60" fill="none" stroke="#1d2340" stroke-width="5"/>`;
+  for (let k = 0; k <= n; k++) { const x = 20 + k * 86; s += `<circle cx="${x}" cy="135" r="4" fill="${k <= J.res.length ? "#14a39a" : "#e6dcc6"}"/>`; }
+  const k = J.res.filter(x => x !== undefined).length, x = 20 + k * 86; s += `<text x="${x}" y="${k ? 80 : 110}" font-size="40" text-anchor="middle">🎢</text>`; return s + `</svg>`; }
+function coasterMaj(){ const c = $(".coaster"); if (c) c.outerHTML = coasterSVG(); }
+let POOL = [];
+function standHuit(i){ if (i === 0) POOL = shuf([gLire, gValeur, gArrondi, gEncadre, gIntercale, gNombreDe, gEcriture, gCompare, gSurMed, gNature, gLongueur, gPerim, gDef, gMedFig]).slice(0, 10);
+  jouerQCM(POOL[i](), coasterSVG()); }
+
+const GEN = { tir: standTir, chamb: standChamb, kart: standKart, peche: standPeche, train: standTrain, huit: standHuit };
+
+function fin(){
+  cancelAnimationFrame(rafId);
+  const J = JEU, n = J.res.filter(x => x).length, md = medaille(J.S.id, n), best = SAVE[J.S.id];
+  const rec = best == null || n > best; if (rec) { SAVE[J.S.id] = n; store(); }
+  app.innerHTML = `<div class="panel center"><div class="medal" aria-hidden="true">${MIC[md]}</div><h2>${J.S.nom}</h2>
+    <p style="font-size:26px;margin:4px 0"><b>${n} / ${J.n}</b> ticket${n > 1 ? "s" : ""}${md ? " · " + MNOM[md] : ""}</p>
+    <p class="sub">${rec && best != null ? "Nouveau record pour ce stand !" : best != null && !rec ? `Ton record reste ${best} / ${J.n}.` : ""}
+    ${n === J.n ? "Parfait, tu maîtrises ce stand !" : n >= J.n * .7 ? "Très bien ! Encore un tour pour viser l'or ?" : "Rejoue ce stand : les questions changent à chaque fois."}</p>
+    <div class="ch" style="justify-content:center"><button class="btn go" id="re">Rejouer</button><button class="btn" id="ho">Retour à la fête</button></div></div>`;
+  $("#re").onclick = () => lancer(J.S.id); $("#ho").onclick = accueil;
+}
+
+/* pour les vérifications automatiques */
+window.FETE_TEST = { F, Fx, gLire, gValeur, gArrondi, gEncadre, gIntercale, gChiffre, gNombreDe, gEcriture, gCompare, gSurMed, gLongueur, gDef, gPerim, gNature, gMedFig, autres, lancer, accueil };
+accueil();
+})();
+</script>
+<script>
+(function(){
+  var b=document.getElementById('laats-fs'), t=b.querySelector('span'), d=document, e=d.documentElement;
+  var on=function(){ return d.fullscreenElement||d.webkitFullscreenElement; };
+  var maj=function(){ t.textContent = on() ? 'Quitter le plein écran' : 'Plein écran'; };
+  b.addEventListener('click', function(){
+    if(on()){ (d.exitFullscreen||d.webkitExitFullscreen).call(d); }
+    else{ var r=e.requestFullscreen||e.webkitRequestFullscreen; if(r) r.call(e); }
+  });
+  d.addEventListener('fullscreenchange', maj); d.addEventListener('webkitfullscreenchange', maj);
+})();
+</script>
+</body>
+</html>
