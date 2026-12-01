@@ -604,6 +604,16 @@ html.sheetmode #sheetpage{display:block;max-width:182mm;margin:0 auto;padding:0}
 .laby .lhead .where{margin:-6px 0 14px}
 .laby .lconsigne{margin:0 0 12px;line-height:1.5}
 .laby .sb.calc{background:#FF8C1A}
+.laby .sb.paint{background:#0FBD8C} .laby .sb.pick{background:#CF63CF} .laby .sb.drop{background:#FF6680}
+.laby .ljeu-peintre{border-color:#b9a98a} .laby .ljeu-livreur{border-color:#8fa0bd}
+.laby .lapple{transition:opacity .3s, transform .3s; transform-box:fill-box; transform-origin:center}
+.laby .lapple.pris{opacity:0; transform:translateY(-8px) scale(.6)}
+.laby .lok{opacity:0; transition:opacity .3s} .laby .livre .lok{opacity:1}
+.laby .lbot.lnon{animation:lnon .45s}
+@keyframes lnon{20%,60%{filter:drop-shadow(0 0 6px #d32f2f)} 40%{filter:none}}
+.laby .lctr{margin:8px 0 0; font-size:15px; color:var(--muted)} .laby .lctr:empty{display:none}
+.laby .lmodbox{display:flex; align-items:center; gap:12px; margin:10px 0 0; font-size:15px; font-weight:600}
+.laby .lmodele{border:2px solid #b9a98a; border-radius:6px; background:#efe7d6; max-width:60%; height:auto}
 .laby .lstatic{border:2px solid var(--line);border-radius:14px;padding:14px 16px;background:#f9f9fb;overflow-x:auto}
 .laby .lstatic .sbprog{font-size:15px}
 .laby .lstatic-t{margin:0 0 6px;font-weight:700}
@@ -1496,10 +1506,15 @@ function classe(id){
     }).join("")}</div>
     <h2 class="infoh">Séances informatiques</h2>
     <div class="chaps">${infoCards(id)}</div>
+    ${autoCards(id)?`<h2 class="infoh">Programmation en autonomie</h2><div class="chaps">${autoCards(id)}</div>`:""}
     ${mjCards(id)?`<h2 class="infoh">Mini-jeux de maths</h2><div class="chaps">${mjCards(id)}</div>`:""}`;
 }
 /* cartes des séances informatiques (page de la classe et accueil) : le badge annonce le contenu (séances + autonomie) */
 const INFO = {"6e":["labyrinthe","tableur","geo6"], "5e":["nombres","tableur5","geo5"], "4e":["stylo4","tableur4","geo4"], "3e":["prog3","tableur3","geo3"]};
+/* programmation en autonomie (jeux sans séance : la carte mène directement aux niveaux) */
+const AUTO = {"6e":["peintre6","jardin6","livreur6"], "5e":["peintre5","jardin5","livreur5"]};
+function autoCards(id){ return (AUTO[id]||[]).map(k=>{ const J=JEUX[k]; return `<a class="chap info" href="#${k}/libre">${ILL(k)}<div class="row"><span class="n">${J.carte.tag}</span><span class="st on">${badgeSeances(J)}</span></div>
+      <h3>${J.carte.h}</h3><p class="where">${J.carte.p}</p></a>`; }).join(""); }
 function infoCards(id){ return (INFO[id]||[]).map(k=>{ const J=JEUX[k]; return `<a class="chap info" href="#${k}">${ILL(k)}<div class="row"><span class="n">${J.carte.tag}</span><span class="st on">${badgeSeances(J)}</span></div>
       <h3>${J.carte.h}</h3><p class="where">${J.carte.p}</p></a>`; }).join(""); }
 const MJ_EXTRA = id => ({
@@ -1524,7 +1539,7 @@ function mjCards(id){ return (MJ_EXTRA(id)||"")+Object.entries(window.MJ||{}).fi
       <h3>${m.titre}</h3><p class="where">${m.desc}</p></a>`).join(""); }
 /* accueil : tous les jeux et l'informatique, classe par classe */
 function jeuxAccueil(mine){
-  const bloc=id=>`<h3 class="jsub">Mini-jeux de maths</h3><div class="chaps">${mjCards(id)}</div><h3 class="jsub">Séances informatiques</h3><div class="chaps">${infoCards(id)}</div>`;
+  const bloc=id=>`<h3 class="jsub">Mini-jeux de maths</h3><div class="chaps">${mjCards(id)}</div><h3 class="jsub">Séances informatiques</h3><div class="chaps">${infoCards(id)}</div>${autoCards(id)?`<h3 class="jsub">Programmation en autonomie</h3><div class="chaps">${autoCards(id)}</div>`:""}`;
   const ids=["6e","5e","4e","3e"];
   if(mine && CLASSES[mine]) return `<section class="jeuxacc"><h2 class="infoh">Mini-jeux et informatique · ${CLASSES[mine].nom}</h2>${bloc(mine)}
     ${ids.filter(i=>i!==mine).map(i=>`<details class="jeuxautres" style="--c:${CLASSES[i].couleur}"><summary>Mini-jeux et informatique · ${CLASSES[i].nom}</summary>${bloc(i)}</details>`).join("")}</section>`;
@@ -1544,7 +1559,16 @@ function ILL(k){
     g+=`<rect x="4" y="89" width="${hw}" height="17" rx="4" fill="#fde68a"/><text x="${4+hw/2}" y="102" text-anchor="middle" style="font:800 12px Arial,sans-serif" fill="#14213d">×</text>`;
     cols.forEach((t,c)=>{ g+=`<rect x="${8+hw+cw*c+1}" y="89" width="${cw-2}" height="17" rx="4" fill="#fff"/><text x="${8+hw+cw*(c+.5)}" y="101.5" text-anchor="middle" style="font:700 ${fs}px Arial,sans-serif" fill="#14213d">${t}</text>`; });
     return g; };
+  const PEINT=`<rect width="200" height="110" fill="#efe7d6"/>${R(36,i=>{ const x=i%9, y=Math.floor(i/9); const on={"1,0":"r","2,0":"r","3,0":"r","4,0":"r","4,1":"r","4,2":"b","5,2":"b","6,2":"b","1,1":"r","1,2":"j","1,3":"j","2,3":"j"}[x+","+y];
+      return `<rect x="${8+x*21}" y="${8+y*24}" width="18" height="21" rx="3" fill="${on?{r:"#e8413c",b:"#2c7be5",j:"#f5c400"}[on]:"#fffdf8"}"/>`; })}${robot(155,70)}<path d="M164 78l8 8" stroke="#8a5a3c" stroke-width="3" stroke-linecap="round"/><circle cx="174" cy="88" r="4" fill="#e8413c"/>`;
+  const POMME=(x,y)=>`<circle cx="${x}" cy="${y}" r="7" fill="#e8413c" stroke="#8e1f1a" stroke-width="1.2"/><path d="M${x} ${y-7}q1-4 4-5" stroke="#6b3e1f" stroke-width="1.6" fill="none"/>`;
+  const JARD=`<rect width="200" height="110" fill="#7cb86a"/><path d="M14 30H150V84H40" fill="none" stroke="#f3e3b5" stroke-width="24" stroke-linejoin="round"/>
+    ${haies([[20,62],[60,58],[100,60],[176,22],[178,60],[180,96],[120,100],[16,96]])}${POMME(70,30)}${POMME(110,30)}${POMME(150,58)}${POMME(110,84)}${POMME(70,84)}${robot(30,30)}`;
+  const MAISON=(x,y,c,n)=>`<path d="M${x-12} ${y} L${x} ${y-12} L${x+12} ${y} Z" fill="${c}" stroke="#1b2a44" stroke-width="1.5"/><rect x="${x-9}" y="${y}" width="18" height="14" fill="#fff" stroke="#1b2a44" stroke-width="1.5"/><text x="${x}" y="${y+11}" text-anchor="middle" style="font:800 9px Arial,sans-serif" fill="#1b2a44">${n}</text>`;
+  const LIVR=`<rect width="200" height="110" fill="#cfe3c4"/><path d="M0 62H200M120 0V110" stroke="#c6ccd8" stroke-width="22"/><path d="M0 62H200M120 0V110" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 6"/>
+    ${MAISON(40,32,"#f28c1e",1)}${MAISON(84,32,"#2c7be5",2)}${MAISON(154,82,"#7a3fd0",3)}${robot(60,62)}<rect x="70" y="66" width="10" height="9" fill="#c98b4a" stroke="#6b4423"/>`;
   const S={
+  peintre6:PEINT, peintre5:PEINT, jardin6:JARD, jardin5:JARD, livreur6:LIVR, livreur5:LIVR,
   labyrinthe:`<rect width="200" height="110" fill="#6db86b"/>
     <path d="M14 58H118V20H190" fill="none" stroke="#f3e3b8" stroke-width="26" stroke-linejoin="round"/>
     ${haies([[20,20],[46,24],[74,22],[148,52],[176,58],[150,90],[30,94],[66,92],[100,96],[186,94]])}
@@ -1675,6 +1699,42 @@ const JEUX = {
        phrase:"Cinq nouveaux niveaux cachés, tous dans le noir, pour ceux qui ont réussi toute la séance 2 : des boucles à la suite, un miroir, des marches géantes, un robot qui regarde en bas… et un serpent dans la nuit.",
        appris:["Dans le noir, on explore petit à petit : on lance, on observe, on note, puis on complète son programme.", "On peut mettre plusieurs boucles à la suite, avec des blocs avant, entre et après.", "Une boucle peut contenir d'autres boucles : le programme devient très court.", "Pour tourner du bon côté, on se met à la place du robot, quelle que soit la direction où il regarde."]},
     intro:"Assemble les blocs pour guider le robot jusqu'au drapeau, puis clique sur « Lancer le programme ». Les blocs ont les mêmes couleurs et les mêmes noms que dans Scratch."},
+  peintre6:{cls:"6e", pack:"peintre6", store:"staal-peintre6-done", titre:"Le robot peintre",
+    carte:{tag:"Programmation", h:"Le robot peintre", p:"Programme le robot pour qu'il peigne un dessin, case par case, avec les bonnes couleurs."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot qui peint : des lignes, des virages, deux couleurs, puis la boucle « répéter » pour peindre des cadres, des escaliers et des rayures.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Le robot exécute les blocs dans l'ordre : peindre, puis avancer, ce n'est pas la même chose qu'avancer, puis peindre.", "La boucle « répéter » refait les blocs placés à l'intérieur : le programme est plus court.", "Pour écrire une boucle, on cherche le motif qui se répète dans le dessin.", "Une boucle peut contenir une autre boucle : un côté du cadre, répété 4 fois."]},
+    intro:"Assemble les blocs pour que le robot peigne exactement les cases en pointillés, avec la bonne couleur, puis clique sur « Lancer le programme ». Clique sur le nom de la couleur dans le bloc « peindre » pour la changer."},
+  jardin6:{cls:"6e", pack:"jardin6", store:"staal-jardin6-done", titre:"Le jardinier",
+    carte:{tag:"Programmation", h:"Le jardinier", p:"Programme le robot jardinier pour qu'il ramasse toutes les pommes du jardin."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot jardinier : il doit passer sur chaque pomme et la ramasser. Des allées droites, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Pour ramasser une pomme, le robot doit être exactement sur sa case.", "La boucle « répéter » sert quand un même motif revient : avancer, ramasser…", "On peut prévoir ce que fait un programme en le suivant avec le doigt, tour de boucle après tour de boucle.", "Une boucle peut contenir une autre boucle : un côté du jardin, répété 4 fois."]},
+    intro:"Assemble les blocs pour que le robot ramasse toutes les pommes, puis clique sur « Lancer le programme ». Les haies ne se traversent pas."},
+  livreur6:{cls:"6e", pack:"livreur6", store:"staal-livreur6-done", titre:"Le livreur",
+    carte:{tag:"Programmation", h:"Le livreur", p:"Programme le robot livreur pour qu'il dépose les colis dans les maisons, dans l'ordre."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot livreur : il roule sur les routes et dépose les colis aux maisons, dans l'ordre de leurs numéros. Des rues, des virages, des boucles, et des défis pour finir.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.", "L'ordre des instructions compte : les maisons se livrent dans l'ordre de leurs numéros.", "La boucle « répéter » raccourcit le programme quand un même trajet revient.", "Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre."]},
+    intro:"Assemble les blocs pour que le robot livre les maisons dans l'ordre, puis clique sur « Lancer le programme ». Le robot ne roule que sur la route grise."},
+  peintre5:{cls:"5e", pack:"peintre5", store:"staal-peintre5-done", titre:"Le robot peintre",
+    carte:{tag:"Programmation", h:"Le robot peintre", p:"Programme le robot pour qu'il peigne des dessins : frises, damiers, drapeaux, modèles cachés."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot qui peint : frises, drapeaux, damiers, carrés pleins, modèles cachés, avec des boucles dans des boucles et des programmes à prévoir ou à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Pour écrire une boucle, on cherche le motif qui se répète, puis le nombre de répétitions.", "Une boucle peut contenir une autre boucle (boucles imbriquées).", "Quand une case est peinte deux fois, elle garde la dernière couleur.", "Pour corriger un programme, on l'exécute et on regarde à quel moment le résultat s'éloigne du modèle."]},
+    intro:"Assemble les blocs pour que le robot peigne exactement le modèle, puis clique sur « Lancer le programme ». Clique sur le nom de la couleur dans le bloc « peindre » pour la changer."},
+  jardin5:{cls:"5e", pack:"jardin5", store:"staal-jardin5-done", titre:"Le jardinier",
+    carte:{tag:"Programmation", h:"Le jardinier", p:"Programme le robot jardinier : ramasse les pommes et range-les dans la caisse, sans faire déborder le panier."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot jardinier : ramasser toutes les pommes, puis les ranger dans la caisse avec un panier trop petit. Des allers-retours, des carrefours, des spirales et des boucles dans des boucles.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre.", "Avec un panier limité, on découpe le travail en voyages : chaque voyage est un motif qui se répète.", "Un aller-retour, c'est aller, faire demi-tour, revenir du même nombre de cases.", "On prévoit ce que fait un programme en le suivant pas à pas, sans le lancer."]},
+    intro:"Assemble les blocs, puis clique sur « Lancer le programme ». Dans certains niveaux, le panier est petit : il faut le vider dans la caisse."},
+  livreur5:{cls:"5e", pack:"livreur5", store:"staal-livreur5-done", titre:"Le livreur",
+    carte:{tag:"Programmation", h:"Le livreur", p:"Programme le robot livreur : des tournées de plus en plus longues, à faire avec le moins de blocs possible."},
+    seances:[],
+    libre:{titre:"20 niveaux, du plus facile au plus difficile", phrase:"Tu programmes un robot livreur : des tournées en spirale, des peignes, des escaliers, des quartiers entiers, avec des boucles dans des boucles et des programmes à corriger.", niv:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+       appris:["Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.", "Une boucle peut contenir une autre boucle, et même une boucle qui en contient une autre.", "Quand les rues raccourcissent (spirale), on enchaîne plusieurs boucles.", "Pour trouver une erreur, on lance le programme et on regarde où le robot se trompe."]},
+    intro:"Assemble les blocs pour que le robot livre les maisons dans l'ordre, puis clique sur « Lancer le programme ». Le robot ne roule que sur la route grise."},
   tableur:{cls:"6e", tab:"6e", store:"staal-tableur6-etat", titre:"Le tableur",
     carte:{tag:"Tableur", h:"Le tableur · Proportionnalité", p:"Découvre le tableur : formules, recopie, et un test pour savoir si un tableau est de proportionnalité."},
     seances:[{titre:"Proportionnalité", phrase:"Tu découvres le tableur : les cellules, les formules, la recopie, puis tu testes si un tableau est de proportionnalité.", niv:[0,1,2,3,4,5,6],
@@ -1777,7 +1837,7 @@ if(window.MJ) Object.entries(MJ).forEach(([k,m])=>{ JEUX[k]={cls:m.cls, mod:{src
    URL : #labyrinthe (page de l'outil), #labyrinthe/s1, #labyrinthe/s2 (séances), #labyrinthe/libre (en autonomie). */
 const UNITE = J => J.tab ? ["mission","missions"] : ["niveau","niveaux"];
 const reussis = (n, J) => J.tab ? `${n} mission${n>1?"s":""} réussie${n>1?"s":""}` : `${n} niveau${n>1?"x":""} réussi${n>1?"s":""}`;
-function badgeSeances(J){ const n=J.seances.length; return n===1 ? (J.libre?"1 séance + autonomie":"1 séance d'1 h") : `${n} séances${J.libre?" + autonomie":""}`; }
+function badgeSeances(J){ const n=J.seances.length; if(!n) return `${J.libre.niv.length} niveaux · autonomie`; return n===1 ? (J.libre?"1 séance + autonomie":"1 séance d'1 h") : `${n} séances${J.libre?" + autonomie":""}`; }
 function seanceDe(J, sid){ if(sid==="libre") return J.libre||null; const z=skDe(J,sid); if(z) return z; const m=/^s(\d)$/.exec(sid||""); return m ? J.seances[+m[1]-1]||null : null; }
 const nomSeance = (J, sid) => /^secret2/.test(sid) ? "Zone secrète 2" : /^secret/.test(sid) ? "Zone secrète" : sid==="libre" ? "En autonomie" : J.seances.length>1 ? "Séance "+sid.slice(1) : "Séance";
 /* progression enregistrée par le jeu (mêmes clés qu'avant : rien n'est perdu) */
@@ -1793,7 +1853,7 @@ function outil(jeu){
   document.documentElement.style.setProperty("--c", C.couleur);
   crumbs.innerHTML = `<a href="#accueil">Accueil</a><span aria-hidden="true">›</span><a href="#${J.cls}">${C.nom}</a><span aria-hidden="true">›</span><span>${J.titre}</span>`;
   const n=J.seances.length;
-  const intro = n>1 ? `${n===2?"Deux":n} séances d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":""}.`
+  const intro = !n ? "Des niveaux à faire en autonomie, quand tu veux, en classe ou chez toi." : n>1 ? `${n===2?"Deux":n} séances d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":""}.`
     : `Une séance d'une heure en salle informatique, avec M. Staal${J.libre?", puis « En autonomie » pour t'entraîner quand tu veux":". Tu peux la refaire chez toi quand tu veux"}.`;
   const bloc = (S, sid) => { const libre=sid==="libre", tot=S.niv.length, ok=S.niv.filter(i=>d.includes(i)).length;
     return `<a class="seance${libre?" libre":""}" href="#${jeu}/${sid}">

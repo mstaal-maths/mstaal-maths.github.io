@@ -7,6 +7,10 @@ const D = [[1,0],[0,1],[-1,0],[0,-1]];                 /* 0 = est, 1 = sud, 2 = 
 const DIRS = {E:0, S:1, O:2, N:3};
 const C = {move:"#4C97FF", ctrl:"#FFAB19", calc:"#FF8C1A", event:"#FFBF00"};
 const MV = ["avancer","gauche","droite"], MVR = ["avancer","gauche","droite","repeter"];
+/* jeux en autonomie : le robot peintre, le jardinier, le livreur (cartes fabriquées à partir de la solution, voir prepare) */
+const COUL = {r:"#e8413c", b:"#2c7be5", j:"#f5c400", v:"#2e9d5b"}, NOMC = {r:"rouge", b:"bleu", j:"jaune", v:"vert"};
+const ACTS = ["peindre","ramasser","deposer","vider"];
+const TOIT = ["#f28c1e","#2c7be5","#7a3fd0","#e8413c","#2e9d5b","#d4a106"];
 
 /* ==================================================================
    NIVEAUX DE 6e — # haie · . chemin · R robot · D drapeau · A B C drapeaux à prévoir
@@ -559,11 +563,17 @@ const L5 = [
 ------------------------------------------------------------------ */
 /* nombres affichés à la française : vrai signe moins, virgule décimale */
 const fmtN = v => String(v).replace("-","−").replace(".",",");
-function parse(L){ let R=null, G=null; const F={}, P=[]; L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==="R") R=[x,y]; if(c==="D") G=[x,y]; if("ABC".includes(c)) F[c]=[x,y]; if(c==="P") P.push([x,y]); }));
+function parse(L){ let R=null, G=null; const F={}, P=[]; L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ if(c==="R"||(L.jeu&&"QK".includes(c))) R=[x,y]; if(L.jeu) return; if(c==="D") G=[x,y]; if("ABC".includes(c)) F[c]=[x,y]; if(c==="P") P.push([x,y]); }));
   const doors={}; P.forEach((p,i)=>doors[p[0]+","+p[1]]=L.doors?L.doors[i]:null); return {R,G,F,doors}; }
 function simulate(L, prog, v0){
   const {R,G,F,doors}=parse(L); const st={x:R[0], y:R[1], d:DIRS[L.dir], v:v0}; const acts=[]; let guard=0, end=null; const opened={};
-  const free=(x,y)=>y>=0&&y<L.map.length&&x>=0&&x<L.map[0].length&&L.map[y][x]!=="#";
+  const free=(x,y)=>y>=0&&y<L.map.length&&x>=0&&x<L.map[0].length&&L.map[y][x]!=="#"&&!(L.jeu&&/[1-9]/.test(L.map[y][x]));
+  /* jeux en autonomie */
+  const J=L.jeu, cell=(x,y)=>(y>=0&&y<L.map.length&&x>=0&&x<L.map[0].length)?L.map[y][x]:"#";
+  const paint={}, taken={}, apples={}, caisses={}, houses={}; let basket=0, crate=0, nTaken=0, delivered=0, okPaint=0, mauvaise=0;
+  if(J) L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ const k=x+","+y; if("AQ".includes(c)) apples[k]=1; if("CK".includes(c)) caisses[k]=1; if(/[1-9]/.test(c)) houses[k]=+c; }));
+  const nApples=Object.keys(apples).length, nHouses=Object.keys(houses).length, cible=L.cible||{};
+  const bien=()=>Object.keys(cible).filter(k=>paint[k]===cible[k]).length;
   const at=()=>G && st.x===G[0]&&st.y===G[1] && L.type!=="prevois6";
   const flagMode = !G;                                  /* niveaux « prévois » de 6e : pas d'arrivée, on va au bout */
   function run(list){
@@ -582,11 +592,33 @@ function simulate(L, prog, v0){
         case "enlever": st.v-=n[1]; acts.push({t:"calc", id, v:st.v}); break;
         case "multiplier": st.v*=n[1]; acts.push({t:"calc", id, v:st.v}); break;
         case "repeter": for(let i=0;i<n[1] && !end;i++){ acts.push({t:"look", id}); run(n[2]); } break;
+        case "peindre": { const k=st.x+","+st.y; paint[k]=n[1]; acts.push({t:"paint", id, x:st.x, y:st.y, c:n[1], ok:bien()}); break; }
+        case "ramasser": { const k=st.x+","+st.y;
+          if(!apples[k] || taken[k]){ acts.push({t:"rien", id, x:st.x, y:st.y, d:st.d}); end="rien"; return; }
+          if(L.panier && basket>=L.panier){ acts.push({t:"rien", id, x:st.x, y:st.y, d:st.d}); end="plein"; return; }
+          taken[k]=1; basket++; nTaken++; acts.push({t:"pick", id, k, n:nTaken, b:basket});
+          if(!L.panier && nTaken===nApples && L.type!=="prevois"){ end="ok"; return; } break; }
+        case "vider": { const k=st.x+","+st.y;
+          if(!caisses[k]){ acts.push({t:"rien", id, x:st.x, y:st.y, d:st.d}); end="pascaisse"; return; }
+          crate+=basket; basket=0; acts.push({t:"empty", id, n:nTaken, c:crate, b:0});
+          if(crate===nApples && L.type!=="prevois"){ end="ok"; return; } break; }
+        case "deposer": { const adj=[0,1,2,3].map(q=>houses[(st.x+D[q][0])+","+(st.y+D[q][1])]).filter(h=>h); const nx=delivered+1;
+          if(adj.includes(nx)){ delivered++; acts.push({t:"drop", id, h:nx, n:delivered}); if(delivered===nHouses){ end="ok"; return; } }
+          else { acts.push({t:"rien", id, x:st.x, y:st.y, d:st.d}); end = adj.length ? "mauvaise" : "pasmaison"; mauvaise=nx; return; }
+          break; }
       }
       if(acts.length>800){ end="boucle"; return; }
     }
   }
   run(prog);
+  if(J){
+    let v = J==="peintre" ? (L.compte ? Object.values(paint).filter(c=>c===L.compte).length : Object.keys(paint).length) : J==="jardin" ? (L.compte==="caisse" ? crate : nTaken) : delivered;
+    const info={manque:0, trop:0, couleur:0, attendu:mauvaise, total:J==="peintre"?Object.keys(cible).length:J==="jardin"?nApples:nHouses, panier:basket};
+    if(J==="peintre"){ Object.keys(cible).forEach(k=>{ if(!paint[k]) info.manque++; else if(paint[k]!==cible[k]) info.couleur++; }); Object.keys(paint).forEach(k=>{ if(!cible[k]) info.trop++; }); }
+    if(!end) end = J==="peintre" ? (info.manque||info.trop||info.couleur ? "dessin" : "ok") : "court";
+    if(L.type==="prevois" && ["ok","dessin","court"].includes(end)) end="fin";
+    return {acts, end, v, info};
+  }
   let flag=null; if(flagMode){ for(const k in F) if(F[k][0]===st.x&&F[k][1]===st.y) flag=k; }
   return {acts, end: end || (flagMode ? "fin" : at()?"ok":"court"), flag, v:st.v};
 }
@@ -608,7 +640,11 @@ function defineBlocks(){
     {type:"l_repeter", message0:"répéter %1 fois %2 %3", args0:[Object.assign(num("N",4),{min:1,max:20}),{type:"input_dummy"},{type:"input_statement", name:"DO"}], previousStatement:null, nextStatement:null, colour:C.ctrl, tooltip:"Refait plusieurs fois les blocs placés à l'intérieur."},
     {type:"l_ajouter", message0:"ajouter %1 au nombre", args0:[num("N",3)], previousStatement:null, nextStatement:null, colour:C.calc, tooltip:"Le nombre du robot augmente."},
     {type:"l_enlever", message0:"enlever %1 au nombre", args0:[num("N",1)], previousStatement:null, nextStatement:null, colour:C.calc, tooltip:"Le nombre du robot diminue."},
-    {type:"l_multiplier", message0:"multiplier le nombre par %1", args0:[num("N",2)], previousStatement:null, nextStatement:null, colour:C.calc, tooltip:"Le nombre du robot est multiplié."}
+    {type:"l_multiplier", message0:"multiplier le nombre par %1", args0:[num("N",2)], previousStatement:null, nextStatement:null, colour:C.calc, tooltip:"Le nombre du robot est multiplié."},
+    {type:"l_peindre", message0:"peindre la case en %1", args0:[{type:"field_dropdown", name:"C", options:[["rouge","r"],["bleu","b"],["jaune","j"],["vert","v"]]}], previousStatement:null, nextStatement:null, colour:"#0FBD8C", tooltip:"Le robot peint la case où il se trouve (choisis la couleur)."},
+    {type:"l_ramasser", message0:"ramasser la pomme", previousStatement:null, nextStatement:null, colour:"#CF63CF", tooltip:"Le robot ramasse la pomme de la case où il se trouve."},
+    {type:"l_vider", message0:"vider le panier dans la caisse", previousStatement:null, nextStatement:null, colour:"#CF63CF", tooltip:"Sur la caisse, le robot y vide toutes les pommes de son panier."},
+    {type:"l_deposer", message0:"déposer le colis", previousStatement:null, nextStatement:null, colour:"#FF6680", tooltip:"Le robot dépose un colis à la maison qui est juste à côté de lui."}
   ]);
 }
 function tree(block){
@@ -619,17 +655,20 @@ function tree(block){
     if(MV.includes(t)) n=[t];
     else if(t==="repeter") n=["repeter", +b.getFieldValue("N"), tree(b.getInputTargetBlock("DO"))];
     else if(CALC.includes(t)) n=[t, +b.getFieldValue("N")];
+    else if(t==="peindre") n=["peindre", b.getFieldValue("C")];
+    else if(ACTS.includes(t)) n=[t];
     else continue;
     n.id=b.id; out.push(n);
   }
   return out;
 }
 /* un programme écrit comme des blocs Scratch (affichage seul) */
-const LBL = {avancer:["avancer d'une case","move"], gauche:["tourner à gauche ↺","move"], droite:["tourner à droite ↻","move"]};
+const LBL = {avancer:["avancer d'une case","move"], gauche:["tourner à gauche ↺","move"], droite:["tourner à droite ↻","move"], ramasser:["ramasser la pomme","pick"], vider:["vider le panier dans la caisse","pick"], deposer:["déposer le colis","drop"]};
 function progHTML(prog, depart){
   const row=(t,k)=>`<div class="sb ${k}">${t}</div>`, nb=v=>`<span class="sbn">${v}</span>`;
   const walk=l=>l.map(n=>{
     if(LBL[n[0]]) return row(...LBL[n[0]]);
+    if(n[0]==="peindre") return row(`peindre la case en ${nb(NOMC[n[1]])}`,"paint");
     if(n[0]==="ajouter") return row(`ajouter ${nb(n[1])} au nombre`,"calc");
     if(n[0]==="enlever") return row(`enlever ${nb(n[1])} au nombre`,"calc");
     if(n[0]==="multiplier") return row(`multiplier le nombre par ${nb(n[1])}`,"calc");
@@ -642,7 +681,58 @@ function progHTML(prog, depart){
    Dessin du labyrinthe (SVG)
 ------------------------------------------------------------------ */
 const CELL=44;
+/* ---- dessin des trois jeux en autonomie ---- */
+const ROBOT = `<rect x="9" y="11" width="24" height="22" rx="7" fill="#4C97FF" stroke="#2c5fb3" stroke-width="2"/>
+     <rect x="31" y="17" width="6" height="10" rx="2" fill="#2c5fb3"/>
+     <circle cx="25" cy="18" r="3.4" fill="#fff"/><circle cx="25" cy="26" r="3.4" fill="#fff"/><circle cx="26.2" cy="18" r="1.6" fill="#1b2a44"/><circle cx="26.2" cy="26" r="1.6" fill="#1b2a44"/>
+     <line x1="14" y1="11" x2="12" y2="5" stroke="#2c5fb3" stroke-width="2"/><circle cx="12" cy="5" r="2.4" fill="#FFBF00"/>`;
+const pomme = (X,Y,id) => `<g class="lapple"${id?` id="${id}"`:""}><path d="M${X+22} ${Y+15} C${X+14} ${Y+9} ${X+7} ${Y+15} ${X+8} ${Y+24} C${X+9} ${Y+33} ${X+16} ${Y+37} ${X+22} ${Y+34} C${X+28} ${Y+37} ${X+35} ${Y+33} ${X+36} ${Y+24} C${X+37} ${Y+15} ${X+30} ${Y+9} ${X+22} ${Y+15} Z" fill="#e8413c" stroke="#8e1f1a" stroke-width="1.5"/><path d="M${X+22} ${Y+15} Q${X+22} ${Y+10} ${X+25} ${Y+7}" stroke="#6b3e1f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M${X+25} ${Y+9} Q${X+31} ${Y+5} ${X+33} ${Y+10} Q${X+28} ${Y+12} ${X+25} ${Y+9} Z" fill="#3e9b57"/><ellipse cx="${X+15}" cy="${Y+21}" rx="2.2" ry="3.4" fill="#fff" opacity=".45"/></g>`;
+function modeleSVG(L){
+  const W=L.map[0].length, H=L.map.length, c=14;
+  let s=`<svg class="lmodele" viewBox="0 0 ${W*c} ${H*c}" width="${W*c}" height="${H*c}" role="img" aria-label="Le modèle à reproduire">`;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const k=x+","+y; s+=`<rect x="${x*c+.5}" y="${y*c+.5}" width="${c-1}" height="${c-1}" rx="2" fill="${L.cible[k]?COUL[L.cible[k]]:"#fffdf8"}" stroke="#e2d8c3"/>`; }
+  return s+"</svg>";
+}
+function gameSVG(L){
+  const W=L.map[0].length, H=L.map.length, J=L.jeu;
+  let s=`<svg class="lmaze ljeu-${J}" viewBox="0 0 ${W*CELL} ${H*CELL}" role="img" aria-label="Grille du niveau">`;
+  if(J==="peintre"){
+    s+=`<rect width="${W*CELL}" height="${H*CELL}" fill="#efe7d6"/>`;
+    L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ const X=x*CELL, Y=y*CELL, k=x+","+y;
+      if(c==="#"){ s+=`<rect x="${X+2}" y="${Y+2}" width="${CELL-4}" height="${CELL-4}" rx="6" fill="#8a7f6c"/>`; return; }
+      s+=`<rect x="${X+1.5}" y="${Y+1.5}" width="${CELL-3}" height="${CELL-3}" rx="5" fill="#fffdf8"/>`;
+      if(L.cible[k] && !L.cache && L.type!=="prevois") s+=`<rect x="${X+5}" y="${Y+5}" width="${CELL-10}" height="${CELL-10}" rx="4" fill="${COUL[L.cible[k]]}" fill-opacity=".16" stroke="${COUL[L.cible[k]]}" stroke-width="2" stroke-dasharray="4 3"/>`; }));
+    s+=`<g id="lpaint"></g>`;
+  } else if(J==="jardin"){
+    s+=`<rect width="${W*CELL}" height="${H*CELL}" fill="#7cb86a"/>`;
+    L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ const X=x*CELL, Y=y*CELL;
+      if(c==="#"){ s+=`<rect x="${X+3}" y="${Y+3}" width="${CELL-6}" height="${CELL-6}" rx="9" fill="#4f9a45"/><circle cx="${X+14}" cy="${Y+15}" r="5" fill="#5fae53"/><circle cx="${X+29}" cy="${Y+27}" r="6" fill="#5fae53"/>`; return; }
+      s+=`<rect x="${X}" y="${Y}" width="${CELL}" height="${CELL}" fill="#f3e3b5"/><rect x="${X}" y="${Y}" width="${CELL}" height="${CELL}" fill="none" stroke="#e6d39d" stroke-width="1"/>`;
+      if("CK".includes(c)) s+=`<g><rect x="${X+6}" y="${Y+14}" width="${CELL-12}" height="${CELL-20}" rx="3" fill="#c98b4a" stroke="#6b4423" stroke-width="2"/><path d="M${X+6} ${Y+22}h${CELL-12}M${X+6} ${Y+30}h${CELL-12}" stroke="#6b4423" stroke-width="1.6"/><text id="lcrate" x="${X+CELL/2}" y="${Y+12}" text-anchor="middle" style="font:800 11px Arial;fill:#5a3a1a"></text></g>`;
+      if("AQ".includes(c)) s+=pomme(X,Y,`ap-${x}-${y}`); }));
+  } else {
+    s+=`<rect width="${W*CELL}" height="${H*CELL}" fill="#cfe3c4"/>`;
+    L.map.forEach((row,y)=>[...row].forEach((c,x)=>{ const X=x*CELL, Y=y*CELL;
+      if(c==="#"){ s+=`<rect x="${X+2}" y="${Y+2}" width="${CELL-4}" height="${CELL-4}" rx="7" fill="#b9d6a9"/><circle cx="${X+22}" cy="${Y+19}" r="9" fill="#6fb36a"/><rect x="${X+20.5}" y="${Y+26}" width="3" height="9" fill="#7a5235"/>`; return; }
+      if(/[1-9]/.test(c)){ const col=TOIT[(+c-1)%TOIT.length];
+        s+=`<g id="lh-${c}"><rect x="${X+2}" y="${Y+2}" width="${CELL-4}" height="${CELL-4}" rx="7" fill="#e9eef7"/><path d="M${X+6} ${Y+21} L${X+22} ${Y+7} L${X+38} ${Y+21} Z" fill="${col}" stroke="#1b2a44" stroke-width="2" stroke-linejoin="round"/><rect x="${X+10}" y="${Y+20}" width="24" height="18" fill="#fff" stroke="#1b2a44" stroke-width="2"/><rect x="${X+18}" y="${Y+27}" width="8" height="11" fill="${col}" stroke="#1b2a44" stroke-width="1.5"/><circle cx="${X+22}" cy="${Y+15}" r="5.5" fill="#fff" stroke="#1b2a44" stroke-width="1.3"/><text x="${X+22}" y="${Y+18.5}" text-anchor="middle" style="font:800 10px Arial;fill:#1b2a44">${c}</text>
+          <g class="lok"><circle cx="${X+36}" cy="${Y+8}" r="7" fill="#2e9d5b" stroke="#fff" stroke-width="1.5"/><path d="M${X+32.5} ${Y+8}l2.5 2.5 4.5-5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>`; return; }
+      s+=`<rect x="${X}" y="${Y}" width="${CELL}" height="${CELL}" fill="#c6ccd8"/><rect x="${X}" y="${Y}" width="${CELL}" height="${CELL}" fill="none" stroke="#b3bac9" stroke-width="1"/>`;
+      if(c==="R") s+=`<rect x="${X+5}" y="${Y+5}" width="${CELL-10}" height="${CELL-10}" rx="5" fill="none" stroke="#2c5fb3" stroke-width="2" stroke-dasharray="4 3"/><text x="${X+CELL/2}" y="${Y+CELL-7}" text-anchor="middle" style="font:800 7px Arial;fill:#2c5fb3">DÉPÔT</text>`; }));
+  }
+  const acc = J==="peintre" ? `<path d="M30 30 L38 37" stroke="#8a5a3c" stroke-width="3" stroke-linecap="round"/><circle cx="39" cy="38" r="3.5" fill="#e8413c" stroke="#1b2a44" stroke-width="1"/>`
+    : J==="jardin" ? `<path d="M26 31h13l-2 8h-9z" fill="#c98b4a" stroke="#6b4423" stroke-width="1.5" stroke-linejoin="round"/>`
+    : `<rect x="27" y="29" width="12" height="10" fill="#c98b4a" stroke="#6b4423" stroke-width="1.5"/><path d="M33 29v10" stroke="#6b4423" stroke-width="1.2"/>`;
+  s+=`<g class="lbot" id="lbot"><g transform="translate(${-CELL/2} ${-CELL/2})">${ROBOT}${acc}</g></g>`;
+  return s+"</svg>"+(J==="peintre"&&L.cache&&L.cible?`<div class="lmodbox"><span>Le modèle à reproduire :</span>${modeleSVG(L)}</div>`:"")+`<p class="lctr" id="lctr"></p>`;
+}
+function compteur(L, n, extra){
+  const el=document.getElementById("lctr"); if(!el || !L.jeu || L.type==="prevois") { if(el) el.textContent=""; return; }
+  const tot = L.jeu==="peintre" ? Object.keys(L.cible).length : L.jeu==="jardin" ? L.map.join("").replace(/[^AQ]/g,"").length : L.map.join("").replace(/[^1-9]/g,"").length;
+  el.innerHTML = L.jeu==="peintre" ? `Cases du modèle bien peintes : <b>${n}</b> / ${tot}` : L.jeu==="jardin" ? `Pommes ramassées : <b>${n}</b> / ${tot}${L.panier?` · dans le panier : <b>${extra||0}</b> (au plus ${L.panier})`:""}` : `Colis livrés : <b>${n}</b> / ${tot}`;
+}
 function mazeSVG(L){
+  if(L.jeu) return gameSVG(L);
   const W=L.map[0].length, H=L.map.length; const {G,F,doors}=parse(L);
   let s=`<svg class="lmaze" viewBox="0 0 ${W*CELL} ${H*CELL}" role="img" aria-label="Labyrinthe du niveau">`;
   s+=`<rect width="${W*CELL}" height="${H*CELL}" fill="#7cb86a"/>`;
@@ -674,9 +764,320 @@ let SUB=[], OPT={};
 const numero = i => SUB.indexOf(i)+1;
 const store = { get(k){ try{ return localStorage.getItem(P.key+k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(P.key+k, v); }catch(e){} }, del(k){ try{ localStorage.removeItem(P.key+k); }catch(e){} } };
 function done(){ try{ return JSON.parse(store.get("done")||"[]"); }catch(e){ return []; } }
+/* fabrique la carte d'un niveau des jeux en autonomie à partir de sa solution (parcours libre, sans murs) */
+function trace(L, prog){
+  const st={x:L.x, y:L.y, d:DIRS[L.dir]}, key=(x,y)=>x+","+y, path={}, paint={}, picks=[], vid=[], drops=[]; path[key(st.x,st.y)]=1; let g=0;
+  const run=l=>l.forEach(n=>{ if(++g>20000) throw new Error("boucle : "+L.titre);
+    if(n[0]==="avancer"){ st.x+=D[st.d][0]; st.y+=D[st.d][1]; path[key(st.x,st.y)]=1; }
+    else if(n[0]==="gauche") st.d=(st.d+3)%4; else if(n[0]==="droite") st.d=(st.d+1)%4;
+    else if(n[0]==="peindre") paint[key(st.x,st.y)]=n[1];
+    else if(n[0]==="ramasser") picks.push(key(st.x,st.y));
+    else if(n[0]==="vider") vid.push(key(st.x,st.y));
+    else if(n[0]==="deposer") drops.push([st.x,st.y,st.d]);
+    else if(n[0]==="repeter") for(let i=0;i<n[1];i++) run(n[2]); });
+  run(prog); return {path, paint, picks, vid, drops};
+}
+function prepare(L, jeu){
+  L.jeu=jeu; if(L.map) return L;
+  const W=L.w||8, H=L.h||8, T=trace(L, L.sol||L.prog), m=[...Array(H)].map(()=>Array(W).fill(jeu==="peintre"?".":"#"));
+  const put=(k,c)=>{ const [x,y]=String(k).split(",").map(Number); if(x<0||y<0||x>=W||y>=H) throw new Error("hors de la grille : "+L.titre); m[y][x]=c; };
+  if(jeu==="peintre"){ L.cible=T.paint; Object.keys(T.path).forEach(k=>put(k,".")); }
+  else { Object.keys(T.path).forEach(k=>put(k,".")); (L.ouvert||[]).forEach(q=>put(q.join(","),".")); }
+  if(jeu==="jardin"){ T.picks.forEach(k=>put(k,"A")); (L.pommes||[]).forEach(q=>put(q.join(","),"A")); T.vid.forEach(k=>put(k,"C")); }
+  if(jeu==="livreur") T.drops.forEach(([x,y,d],i)=>{ const q=[(d+3)%4,(d+1)%4,d,(d+2)%4].map(r=>[x+D[r][0],y+D[r][1]]).find(([a,b])=>a>=0&&b>=0&&a<W&&b<H&&m[b][a]==="#");
+    if(!q) throw new Error("pas de place pour la maison "+(i+1)+" : "+L.titre); if(i>8) throw new Error("9 maisons au plus : "+L.titre); m[q[1]][q[0]]=String(i+1); });
+  const c0=m[L.y][L.x]; m[L.y][L.x] = c0==="A"?"Q":c0==="C"?"K":"R";
+  L.map=m.map(r=>r.join("")); return L;
+}
+const premCouleur = prog => { let c=null; const w=l=>l.forEach(n=>{ if(c) return; if(n[0]==="peindre") c=n[1]; else if(n[0]==="repeter") w(n[2]); }); w(prog); return c; };
+/* ==================================================================
+   JEUX EN AUTONOMIE : le robot peintre, le jardinier, le livreur (6e et 5e, 20 niveaux chacun, du plus facile au plus difficile)
+   La carte de chaque niveau est fabriquée à partir de sa solution (prepare) : les cases à peindre, les allées du jardin
+   et les pommes, les routes et les maisons. x, y : départ du robot ; w, h : taille de la grille (8 × 8 par défaut).
+   types : jeu (par défaut) · bug (programme à corriger) · prevois (prévoir un nombre) ; cache : modèle hors de la grille ;
+   panier : nombre maximal de pommes dans le panier ; ouvert : cases d'allée en plus ; pommes : pommes en plus.
+================================================================== */
+const AV=["avancer"], TG=["gauche"], TD=["droite"], RA=["ramasser"], VI=["vider"], DE=["deposer"];
+const PE=c=>["peindre",c], REP=(n,...l)=>["repeter",n,l];
+const BP0=["avancer","peindre"], BP=["avancer","gauche","droite","peindre"], BPR0=["avancer","peindre","repeter"], BPR=[...BP,"repeter"];
+const BJ0=["avancer","ramasser"], BJ=["avancer","gauche","droite","ramasser"], BJR0=["avancer","ramasser","repeter"], BJR=[...BJ,"repeter"], BJV=[...BJR,"vider"];
+const BL0=["avancer","deposer"], BL=["avancer","gauche","droite","deposer"], BLR0=["avancer","deposer","repeter"], BLR=[...BL,"repeter"];
+const QP="Nombre de cases peintes :", QJ="Nombre de pommes ramassées :", QC="Nombre de pommes dans la caisse :";
+
+const P6 = [
+ {titre:"Premier coup de pinceau", x:1, y:3, dir:"E", blocs:BP0, max:5, sol:[PE("r"),AV,PE("r"),AV,PE("r")],
+  aide:"Le robot peint la case sur laquelle il se trouve. Peins, avance, peins…"},
+ {titre:"Le pointillé", x:0, y:3, dir:"E", blocs:BP0, max:7, sol:[PE("b"),AV,AV,PE("b"),AV,AV,PE("b")],
+  aide:"Une case sur deux : entre deux coups de pinceau, le robot avance de deux cases."},
+ {titre:"Un virage", x:1, y:5, dir:"E", blocs:BP, max:10, sol:[PE("v"),AV,PE("v"),AV,PE("v"),TG,AV,PE("v"),AV,PE("v")],
+  aide:"Au coin, le robot doit tourner. Regarde dans quel sens il regarde avant de choisir « à gauche » ou « à droite »."},
+ {titre:"Deux couleurs", x:1, y:3, dir:"E", blocs:BP0, max:7, sol:[PE("r"),AV,PE("b"),AV,PE("r"),AV,PE("b")],
+  aide:"Dans le bloc « peindre », clique sur le nom de la couleur pour la changer."},
+ {titre:"Trouve l'erreur !", type:"bug", x:1, y:6, dir:"E", blocs:BP, max:9, sol:[PE("j"),AV,PE("j"),TG,AV,PE("j"),TD,AV,PE("j")], depart:[PE("j"),AV,PE("j"),TD,AV,PE("j"),TD,AV,PE("j")],
+  aide:"Lance le programme et regarde à quel moment le robot se trompe. Il suffit de changer un seul bloc."},
+ {titre:"La boucle « répéter »", x:1, y:3, dir:"E", blocs:BPR0, max:3, sol:[REP(6,PE("r"),AV)],
+  aide:"Tu n'as droit qu'à 3 blocs ! Mets « peindre » et « avancer » dans la boucle « répéter » : combien de fois faut-il les répéter ?"},
+ {titre:"Le pointillé en boucle", w:9, x:0, y:4, dir:"E", blocs:BPR0, max:4, sol:[REP(4,PE("b"),AV,AV)],
+  aide:"Dans la boucle : peindre, puis avancer de deux cases. Compte les cases bleues."},
+ {titre:"Prévois !", type:"prevois", x:1, y:3, dir:"E", prog:[REP(5,PE("j"),AV),PE("j")], qlab:QP,
+  consigne:"Sans lancer le programme, prévois combien de cases le robot va peindre.",
+  aide:"La boucle peint une case à chaque tour. Attention : il y a encore un bloc « peindre » après la boucle."},
+ {titre:"La boucle bicolore", x:1, y:3, dir:"E", blocs:BPR0, max:5, sol:[REP(3,PE("r"),AV,PE("b"),AV)],
+  aide:"Dans une boucle, on peut mettre plusieurs blocs : peindre en rouge, avancer, peindre en bleu, avancer."},
+ {titre:"Avant, pendant, après", x:1, y:2, dir:"E", blocs:BPR0, max:6, sol:[PE("j"),AV,REP(4,PE("r"),AV),PE("j")],
+  aide:"Le début et la fin sont jaunes : ces blocs se placent avant et après la boucle."},
+ {titre:"Le drapeau à deux bandes", x:1, y:2, dir:"E", blocs:BPR, max:10, sol:[REP(6,PE("b"),AV),TD,AV,TD,AV,REP(6,PE("r"),AV)],
+  aide:"Une boucle pour la bande bleue, un demi-tour (tourner, avancer, tourner, avancer), puis une boucle pour la bande rouge."},
+ {titre:"Trouve l'erreur : la boucle", type:"bug", x:2, y:5, dir:"E", blocs:BPR0, max:3, sol:[REP(5,PE("v"),AV)], depart:[REP(4,PE("v"),AV)],
+  aide:"Compte les cases à peindre, puis compare avec le nombre de répétitions."},
+ {titre:"L'escalier peint", x:1, y:6, dir:"E", blocs:BPR, max:8, sol:[REP(3,PE("r"),AV,PE("r"),TG,AV,TD),PE("r")],
+  aide:"Cherche le motif qui se répète : une marche, c'est peindre, avancer, peindre, tourner, monter, tourner."},
+ {titre:"Le chiffre 7", x:1, y:1, dir:"E", blocs:BPR, max:7, sol:[REP(4,PE("b"),AV),TD,REP(5,PE("b"),AV)],
+  aide:"Une boucle pour la barre du haut, un virage, puis une boucle pour la barre qui descend."},
+ {titre:"Le cadre", x:2, y:2, dir:"E", blocs:BPR, max:15, sol:[REP(3,PE("r"),AV),TD,REP(3,PE("r"),AV),TD,REP(3,PE("r"),AV),TD,REP(3,PE("r"),AV)],
+  aide:"Le cadre a 4 côtés : pour chaque côté, une boucle, puis on tourne à droite."},
+ {titre:"Prévois : le crochet", type:"prevois", x:0, y:1, dir:"E", prog:[REP(3,PE("v"),AV,AV),TD,REP(2,PE("v"),AV)], qlab:QP,
+  consigne:"Sans lancer le programme, prévois combien de cases le robot va peindre.",
+  aide:"Compte les cases peintes par la première boucle, puis par la deuxième."},
+ {titre:"Une boucle dans une boucle", x:2, y:2, dir:"E", blocs:BPR, max:5, sol:[REP(4,REP(3,PE("r"),AV),TD)],
+  aide:"C'est le cadre du niveau 15, mais avec 5 blocs. Un côté puis tourner : ce motif se répète 4 fois. Mets-le dans une boucle « répéter 4 fois »."},
+ {titre:"Le grand escalier", x:0, y:7, dir:"E", blocs:BPR, max:9, sol:[REP(3,REP(2,PE("j"),AV),TG,REP(2,PE("j"),AV),TD)],
+  aide:"Une marche : deux cases vers la droite, deux cases vers le haut. Répète la marche."},
+ {titre:"Défi : les rayures", defi:true, x:1, y:1, dir:"S", blocs:BPR, max:12, sol:[REP(3,REP(5,PE("b"),AV),TG,AV,AV,TG,REP(5,AV),TG,TG)],
+  aide:"Une rayure : peindre en descendant, puis remonter tout en haut deux colonnes plus loin, sans peindre. Combien de rayures ?"},
+ {titre:"Défi : le modèle caché", defi:true, cache:true, x:3, y:1, dir:"S", blocs:BPR, max:14, sol:[REP(5,PE("v"),AV),TG,AV,AV,TG,REP(3,AV),TG,REP(5,PE("v"),AV)],
+  aide:"Commence par la barre verticale. Ensuite, déplace le robot sans peindre jusqu'au bout de la barre horizontale."},
+];
+
+const P5 = [
+ {titre:"Échauffement", x:1, y:2, dir:"E", blocs:BPR, max:3, sol:[REP(6,PE("r"),AV)],
+  aide:"Une boucle « répéter » avec « peindre » et « avancer » à l'intérieur."},
+ {titre:"La frise bicolore", x:1, y:3, dir:"E", blocs:BPR, max:5, sol:[REP(3,PE("b"),AV,PE("j"),AV)],
+  aide:"Le motif bleu-jaune se répète : mets-le dans la boucle."},
+ {titre:"Le drapeau du Mali", x:1, y:1, dir:"S", blocs:BPR, max:17, sol:[REP(4,PE("v"),AV),TG,AV,TG,AV,REP(4,PE("j"),AV),TD,AV,TD,AV,REP(4,PE("r"),AV)],
+  aide:"Trois bandes : verte en descendant, jaune en remontant, rouge en descendant. Entre deux bandes, le robot fait un demi-tour."},
+ {titre:"Trouve l'erreur !", type:"bug", x:1, y:6, dir:"E", blocs:BPR, max:7, sol:[REP(4,PE("b"),AV),TG,REP(3,PE("b"),AV)], depart:[REP(4,PE("b"),AV),TD,REP(3,PE("b"),AV)],
+  aide:"Lance le programme et regarde où le robot part. Un seul bloc est faux."},
+ {titre:"Le crayon", x:0, y:3, dir:"E", blocs:BPR, max:6, sol:[PE("v"),AV,REP(5,PE("j"),AV),PE("r")],
+  aide:"La gomme verte, le corps jaune, la pointe rouge : avant, pendant et après la boucle."},
+ {titre:"Le cadre en une boucle", x:2, y:2, dir:"E", blocs:BPR, max:5, sol:[REP(4,REP(3,PE("r"),AV),TD)],
+  aide:"Un côté puis tourner : ce motif se répète 4 fois. Il faut une boucle dans une boucle."},
+ {titre:"Prévois !", type:"prevois", x:1, y:1, dir:"E", prog:[REP(3,REP(4,PE("b"),AV),TD)], qlab:QP,
+  consigne:"Sans lancer le programme, prévois combien de cases le robot va peindre.",
+  aide:"La boucle intérieure peint 4 cases. Et combien de fois est-elle répétée ?"},
+ {titre:"La frise des créneaux", x:0, y:5, dir:"E", blocs:BPR, max:12, sol:[REP(3,PE("r"),TG,AV,PE("r"),TG,TG,AV,TG,AV,PE("r"),AV)],
+  aide:"Le motif : peindre, monter peindre la tour, redescendre, peindre la case suivante, avancer. Il se répète 3 fois."},
+ {titre:"Trouve les erreurs !", type:"bug", x:2, y:5, dir:"E", blocs:BPR, max:5, sol:[REP(4,REP(3,PE("v"),AV),TG)], depart:[REP(4,REP(2,PE("v"),AV),TD)],
+  aide:"Ce programme contient deux erreurs : le nombre de répétitions d'une boucle et le sens d'un virage."},
+ {titre:"Le damier", x:1, y:2, dir:"E", blocs:BPR, max:10, sol:[REP(2,REP(3,PE("r"),AV,PE("b"),AV),TD,AV,TD,AV)],
+  aide:"Une ligne rouge-bleu, un demi-tour (tourner, avancer, tourner, avancer), et ça recommence : boucle dans une boucle."},
+ {titre:"Le modèle caché", cache:true, x:1, y:1, dir:"S", blocs:BPR, max:11, sol:[REP(4,PE("b"),AV),TG,REP(3,PE("b"),AV),TG,REP(5,PE("b"),AV)],
+  aide:"Le modèle est sous la grille : compte les cases de chaque côté de la lettre avant d'écrire tes boucles."},
+ {titre:"Prévois : combien de rouges ?", type:"prevois", compte:"r", x:1, y:3, dir:"E", prog:[REP(5,PE("r"),AV),TG,TG,REP(3,AV,PE("b"))], qlab:"Nombre de cases rouges :",
+  consigne:"Sans lancer le programme, prévois combien de cases seront <b>rouges</b> à la fin. Attention : une case peinte deux fois garde la dernière couleur.",
+  aide:"Le robot peint 5 cases en rouge, fait demi-tour, puis repeint certaines cases en bleu. Lesquelles ?"},
+ {titre:"Les deux cadres", x:1, y:1, dir:"E", blocs:BPR, max:14, sol:[REP(4,REP(5,PE("r"),AV),TD),AV,TD,AV,TG,REP(4,REP(3,PE("b"),AV),TD)],
+  aide:"D'abord le grand cadre rouge (boucle dans une boucle), puis déplace le robot d'une case en diagonale, et le petit cadre bleu."},
+ {titre:"Trouve l'erreur : le damier", type:"bug", x:1, y:2, dir:"E", blocs:BPR, max:10, sol:[REP(2,REP(3,PE("r"),AV,PE("b"),AV),TD,AV,TD,AV)], depart:[REP(2,REP(3,PE("b"),AV,PE("r"),AV),TD,AV,TD,AV)],
+  aide:"Compare les couleurs du dessin obtenu avec le modèle : par quelle couleur faut-il commencer ?"},
+ {titre:"Le carré plein", x:2, y:2, dir:"E", blocs:BPR, max:15, sol:[REP(2,REP(3,PE("v"),AV),PE("v"),TD,AV,TD,REP(3,PE("v"),AV),PE("v"),TG,AV,TG)],
+  aide:"Le robot peint une ligne vers la droite, descend, peint une ligne vers la gauche, descend… Ces deux lignes forment le motif qui se répète."},
+ {titre:"Trouve l'erreur : le carré plein", type:"bug", x:2, y:2, dir:"E", blocs:BPR, max:15, sol:[REP(2,REP(3,PE("v"),AV),PE("v"),TD,AV,TD,REP(3,PE("v"),AV),PE("v"),TG,AV,TG)], depart:[REP(2,REP(3,PE("v"),AV),PE("v"),TD,AV,TD,REP(3,PE("v"),AV),PE("v"),TD,AV,TD)],
+  aide:"Regarde où va le robot après la deuxième ligne : vers le haut ou vers le bas ?"},
+ {titre:"Défi : le serpent", defi:true, x:1, y:1, dir:"E", blocs:BPR, max:15, sol:[REP(3,REP(5,PE("v"),AV),PE("v"),TD,AV,TD,REP(5,PE("v"),AV),PE("v"),TG,AV,TG)],
+  aide:"Comme le carré plein, mais avec des lignes de 6 cases et 6 lignes."},
+ {titre:"Défi : la lettre cachée", defi:true, cache:true, x:1, y:5, dir:"N", blocs:BPR, max:20, sol:[REP(5,PE("b"),AV),TG,TG,REP(3,AV),TG,REP(3,AV,PE("b")),TG,AV,AV,TG,TG,REP(5,PE("b"),AV)],
+  aide:"Peins d'abord la barre de gauche en montant. Fais demi-tour pour redescendre jusqu'à la barre du milieu."},
+ {titre:"Défi : le damier géant", defi:true, x:1, y:1, dir:"E", blocs:BPR, max:19, sol:[REP(2,REP(2,PE("r"),AV,PE("b"),AV),TD,AV,TD,AV,REP(2,PE("r"),AV,PE("b"),AV),TG,AV,TG,AV)],
+  aide:"Quatre lignes de damier : une ligne vers la droite, une ligne vers la gauche, et ces deux lignes se répètent."},
+ {titre:"Défi : combien de rouges ?", defi:true, type:"prevois", compte:"r", x:2, y:2, dir:"E", prog:[REP(4,REP(3,PE("r"),AV),TD),REP(2,REP(3,PE("b"),AV),TD)], qlab:"Nombre de cases rouges :",
+  consigne:"Sans lancer le programme, prévois combien de cases seront <b>rouges</b> à la fin. Une case peinte deux fois garde la dernière couleur.",
+  aide:"La première boucle peint un cadre rouge. Où se trouve le robot à la fin de cette boucle ? Quelles cases la deuxième boucle repeint-elle en bleu ?"},
+];
+
+const J6 = [
+ {titre:"La première pomme", x:1, y:3, dir:"E", blocs:BJ0, max:4, sol:[AV,AV,AV,RA],
+  aide:"Amène le robot sur la pomme, puis ajoute le bloc « ramasser la pomme »."},
+ {titre:"Deux pommes", x:1, y:3, dir:"E", blocs:BJ0, max:6, sol:[AV,AV,RA,AV,AV,RA],
+  aide:"Ramasse la première pomme, puis continue jusqu'à la deuxième."},
+ {titre:"Le virage", x:1, y:5, dir:"E", blocs:BJ, max:7, sol:[AV,AV,RA,TG,AV,AV,RA],
+  aide:"Après la première pomme, le robot doit tourner. De quel côté ?"},
+ {titre:"Trouve l'erreur !", type:"bug", x:1, y:2, dir:"E", blocs:BJ, max:8, sol:[AV,RA,AV,TD,AV,RA,AV,RA], depart:[AV,RA,AV,TG,AV,RA,AV,RA],
+  aide:"Lance le programme et regarde où le robot se cogne. Un seul bloc est faux."},
+ {titre:"La rangée de pommes", x:1, y:3, dir:"E", blocs:BJR0, max:3, sol:[REP(5,AV,RA)],
+  aide:"Avancer puis ramasser : ce motif se répète. Combien de pommes ?"},
+ {titre:"Une pomme sur deux", x:0, y:4, dir:"E", blocs:BJR0, max:4, sol:[REP(3,AV,AV,RA)],
+  aide:"Dans la boucle : avancer deux fois, puis ramasser."},
+ {titre:"Prévois !", type:"prevois", x:0, y:3, dir:"E", prog:[REP(3,AV,AV,RA)], pommes:[[1,3],[3,3]], qlab:QJ,
+  consigne:"Sans lancer le programme, prévois combien de pommes le robot aura dans son panier à la fin.",
+  aide:"Suis le robot avec ton doigt : il ne ramasse qu'une case sur deux."},
+ {titre:"Le tour du bosquet", x:2, y:2, dir:"E", blocs:BJR, max:5, sol:[REP(3,AV,AV,RA,TD)], ouvert:[[2,3]],
+  aide:"Avancer, avancer, ramasser, tourner : ce motif se répète autour du bosquet."},
+ {titre:"L'aller-retour", x:1, y:2, dir:"E", blocs:BJR, max:9, sol:[REP(3,AV,RA),TD,AV,TD,REP(3,AV,RA)],
+  aide:"Une boucle pour la première rangée, un demi-tour (tourner, avancer, tourner), une boucle pour la deuxième rangée."},
+ {titre:"Avant et après la boucle", x:1, y:6, dir:"E", blocs:BJR, max:8, sol:[AV,TG,REP(4,AV,RA),TD,AV,RA],
+  aide:"Le robot doit d'abord se placer au pied de la rangée, puis la boucle, puis la dernière pomme."},
+ {titre:"Trouve l'erreur : la boucle", type:"bug", x:1, y:4, dir:"E", blocs:BJR0, max:3, sol:[REP(6,AV,RA)], depart:[REP(5,AV,RA)],
+  aide:"Compte les pommes, puis compare avec le nombre de répétitions."},
+ {titre:"Deux boucles à la suite", x:1, y:1, dir:"E", blocs:BJR, max:7, sol:[REP(4,AV,RA),TD,REP(3,AV,RA)],
+  aide:"Une boucle pour la rangée du haut, un virage, une boucle pour la colonne."},
+ {titre:"Le zigzag", x:1, y:6, dir:"E", blocs:BJR, max:7, sol:[REP(3,AV,RA,TG,AV,RA,TD)],
+  aide:"Une marche : avancer, ramasser, tourner, monter, ramasser, tourner. Elle se répète."},
+ {titre:"Prévois : le tour", type:"prevois", x:2, y:2, dir:"E", prog:[REP(4,AV,RA,AV,TD)], pommes:[[4,2],[4,4]], qlab:QJ,
+  consigne:"Sans lancer le programme, prévois combien de pommes le robot aura dans son panier à la fin.",
+  aide:"À chaque tour de boucle, le robot ramasse une seule pomme. Combien de tours ?"},
+ {titre:"Le grand tour", x:1, y:1, dir:"E", blocs:BJR, max:7, sol:[REP(4,AV,AV,RA,AV,AV,TD)],
+  aide:"Sur chaque côté, la pomme est au milieu. Écris un côté, puis répète-le."},
+ {titre:"Trouve les erreurs !", type:"bug", x:1, y:6, dir:"E", blocs:BJR, max:7, sol:[REP(3,AV,RA,TG,AV,RA,TD)], depart:[REP(2,AV,RA,TD,AV,RA,TG)],
+  aide:"Deux erreurs : le sens des virages et le nombre de marches."},
+ {titre:"Une boucle dans une boucle", x:1, y:1, dir:"E", blocs:BJR, max:5, sol:[REP(4,REP(3,AV,RA),TD)],
+  aide:"Un côté (avancer et ramasser, 3 fois), puis tourner : ce motif se répète 4 fois. La dernière pomme est sous le robot au départ !"},
+ {titre:"Défi : le serpent du potager", defi:true, x:1, y:1, dir:"E", blocs:BJR, max:13, sol:[REP(2,REP(4,AV,RA),TD,AV,TD,REP(4,AV,RA),TG,AV,TG)],
+  aide:"Deux rangées font un motif : une vers la droite, demi-tour, une vers la gauche, demi-tour. Ce motif se répète."},
+ {titre:"Défi : le long escalier", defi:true, x:0, y:7, dir:"E", blocs:BJR, max:7, sol:[REP(5,AV,RA,TG,AV,RA,TD)],
+  aide:"Une seule boucle suffit : combien de marches ?"},
+ {titre:"Défi : les quatre coins", defi:true, x:1, y:1, dir:"E", blocs:BJR, max:6, sol:[REP(4,REP(2,AV,AV,RA),TD)],
+  aide:"Sur un côté, il y a 2 pommes, une toutes les deux cases. Et il y a 4 côtés."},
+];
+
+const J5 = [
+ {titre:"Échauffement", x:1, y:3, dir:"E", blocs:BJR, max:3, sol:[REP(6,AV,RA)],
+  aide:"Avancer puis ramasser, dans une boucle."},
+ {titre:"Le tour du bosquet", x:2, y:2, dir:"E", blocs:BJR, max:5, sol:[REP(3,AV,AV,RA,TD)], ouvert:[[2,3]],
+  aide:"Avancer, avancer, ramasser, tourner : ce motif se répète."},
+ {titre:"Une boucle dans une boucle", x:1, y:1, dir:"E", blocs:BJR, max:5, sol:[REP(4,REP(3,AV,RA),TD)],
+  aide:"Un côté, puis tourner, 4 fois. La dernière pomme est sous le robot au départ."},
+ {titre:"Le panier", panier:3, x:1, y:3, dir:"E", blocs:BJV, max:5, sol:[REP(3,AV,RA),AV,VI],
+  aide:"Ramasse les 3 pommes, puis avance jusqu'à la caisse et vide le panier dedans."},
+ {titre:"La caisse au milieu", panier:3, x:4, y:3, dir:"O", blocs:BJV, max:9, sol:[REP(2,REP(3,AV,RA),TG,TG,REP(3,AV),VI)],
+  aide:"Le panier ne contient que 3 pommes : va chercher celles de gauche, reviens les vider, puis va chercher celles de droite. Un aller-retour se répète."},
+ {titre:"Trouve l'erreur !", type:"bug", panier:3, x:4, y:3, dir:"O", blocs:BJV, max:9, sol:[REP(2,REP(3,AV,RA),TG,TG,REP(3,AV),VI)], depart:[REP(2,REP(3,AV,RA),TG,TG,REP(2,AV),VI)],
+  aide:"Où le robot essaie-t-il de vider son panier ? Compte les cases du retour."},
+ {titre:"Prévois : la caisse", type:"prevois", compte:"caisse", panier:3, x:4, y:3, dir:"O", prog:[REP(3,AV,RA),TG,TG,REP(3,AV),VI,REP(2,AV,RA)], qlab:QC,
+  consigne:"Sans lancer le programme, prévois combien de pommes seront <b>dans la caisse</b> à la fin (pas dans le panier).",
+  aide:"Seules les pommes vidées avec le bloc « vider le panier » sont dans la caisse."},
+ {titre:"Le zigzag", x:0, y:7, dir:"E", blocs:BJR, max:7, sol:[REP(5,AV,RA,TG,AV,RA,TD)],
+  aide:"Une marche : avancer, ramasser, tourner, monter, ramasser, tourner."},
+ {titre:"Le serpent", x:1, y:1, dir:"E", blocs:BJR, max:13, sol:[REP(2,REP(4,AV,RA),TD,AV,TD,REP(4,AV,RA),TG,AV,TG)],
+  aide:"Deux rangées font le motif : une vers la droite, demi-tour, une vers la gauche, demi-tour."},
+ {titre:"Trouve les erreurs !", type:"bug", x:1, y:1, dir:"E", blocs:BJR, max:13, sol:[REP(2,REP(4,AV,RA),TD,AV,TD,REP(4,AV,RA),TG,AV,TG)], depart:[REP(2,REP(4,AV,RA),TG,AV,TG,REP(4,AV,RA),TD,AV,TD)],
+  aide:"Les demi-tours sont-ils dans le bon sens ? Mets-toi à la place du robot."},
+ {titre:"Le carrefour", panier:2, x:4, y:4, dir:"N", blocs:BJV, max:10, sol:[REP(4,REP(2,AV,RA),TG,TG,REP(2,AV),VI,TD)],
+  aide:"Un voyage : aller chercher 2 pommes dans une allée, revenir, vider, tourner vers l'allée suivante. Il y a 4 allées."},
+ {titre:"Prévois : le carrefour", type:"prevois", compte:"caisse", panier:2, x:4, y:4, dir:"N", prog:[REP(3,REP(2,AV,RA),TG,TG,REP(2,AV),VI,TD)], ouvert:[[5,4],[6,4]], pommes:[[5,4],[6,4]], qlab:QC,
+  consigne:"Sans lancer le programme, prévois combien de pommes seront <b>dans la caisse</b> à la fin.",
+  aide:"Chaque voyage rapporte 2 pommes. Combien de voyages ?"},
+ {titre:"Le grand tour", panier:4, x:1, y:1, dir:"E", blocs:BJV, max:13, sol:[REP(2,AV,AV,RA,AV,AV,RA,TD),REP(2,REP(4,AV),TD),VI],
+  aide:"Les pommes sont sur deux côtés. Ramasse-les, puis termine le tour pour revenir à la caisse."},
+ {titre:"Trouve l'erreur : le carrefour", type:"bug", panier:2, x:4, y:4, dir:"N", blocs:BJV, max:10, sol:[REP(4,REP(2,AV,RA),TG,TG,REP(2,AV),VI,TD)], depart:[REP(4,REP(2,AV,RA),TG,TG,REP(3,AV),VI,TD)],
+  aide:"Combien de cases le robot doit-il faire pour revenir sur la caisse ?"},
+ {titre:"Deux voyages", panier:3, x:1, y:3, dir:"E", blocs:BJV, max:20, sol:[REP(3,AV,RA),TG,TG,REP(3,AV),VI,TG,TG,REP(3,AV),REP(3,AV,RA),TG,TG,REP(6,AV),VI],
+  aide:"Premier voyage : les 3 pommes les plus proches. Deuxième voyage : passe devant les cases vides, ramasse les 3 suivantes, reviens."},
+ {titre:"Défi : les quatre coins", defi:true, x:1, y:1, dir:"E", blocs:BJR, max:6, sol:[REP(4,REP(2,AV,AV,RA),TD)],
+  aide:"Une pomme toutes les deux cases, 2 pommes par côté, 4 côtés."},
+ {titre:"Défi : le grand carrefour", defi:true, panier:3, x:4, y:4, dir:"N", blocs:BJV, max:10, sol:[REP(4,REP(3,AV,RA),TG,TG,REP(3,AV),VI,TD)],
+  aide:"Comme le carrefour, avec 3 pommes par allée et un panier de 3."},
+ {titre:"Défi : la spirale", defi:true, x:1, y:1, dir:"E", blocs:BJR, max:20, sol:[REP(2,REP(5,AV,RA),TD),REP(2,REP(4,AV,RA),TD),REP(2,REP(3,AV,RA),TD),REP(2,REP(2,AV,RA),TD)],
+  aide:"La longueur des côtés diminue tous les deux côtés : 5, 5, 4, 4, 3, 3, 2, 2."},
+ {titre:"Défi : le grand zigzag", defi:true, x:0, y:7, dir:"E", blocs:BJR, max:6, sol:[REP(6,AV,TG,AV,RA,TD)],
+  aide:"Il n'y a une pomme qu'à chaque marche, en haut. Une seule boucle suffit."},
+ {titre:"Défi : le grand panier", defi:true, panier:4, x:4, y:4, dir:"N", blocs:BJV, max:11, sol:[REP(2,REP(2,REP(2,AV,RA),TG,TG,REP(2,AV),TD),VI)],
+  aide:"Le panier contient 4 pommes : on peut visiter deux allées avant de vider. Il faut trois boucles, les unes dans les autres."},
+];
+
+const L6R = [
+ {titre:"Le premier colis", x:0, y:3, dir:"E", blocs:BL0, max:4, sol:[AV,AV,AV,DE],
+  aide:"Amène le robot sur la route juste à côté de la maison, puis dépose le colis."},
+ {titre:"Deux maisons", x:0, y:3, dir:"E", blocs:BL0, max:7, sol:[AV,AV,DE,AV,AV,AV,DE],
+  aide:"Livre la maison 1, puis continue jusqu'à la maison 2."},
+ {titre:"Le virage", x:1, y:5, dir:"E", blocs:BL, max:7, sol:[AV,AV,AV,TG,AV,AV,DE],
+  aide:"Le robot doit tourner au coin de la rue. De quel côté ?"},
+ {titre:"Dans l'ordre !", x:0, y:4, dir:"E", blocs:BL0, max:8, sol:[AV,DE,AV,AV,DE,AV,AV,DE],
+  aide:"Les maisons se livrent dans l'ordre de leurs numéros."},
+ {titre:"Trouve l'erreur !", type:"bug", x:1, y:2, dir:"E", blocs:BL, max:8, sol:[AV,AV,TD,AV,AV,DE,AV,DE], depart:[AV,AV,TG,AV,AV,DE,AV,DE],
+  aide:"Lance le programme et regarde où le robot quitte la route. Un seul bloc est faux."},
+ {titre:"La boucle « répéter »", x:0, y:3, dir:"E", blocs:BLR0, max:4, sol:[REP(6,AV),DE],
+  aide:"Tu n'as droit qu'à 4 blocs : mets « avancer » dans une boucle. Combien de cases ?"},
+ {titre:"Une maison sur deux", x:0, y:3, dir:"E", blocs:BLR0, max:4, sol:[REP(3,AV,AV,DE)],
+  aide:"Avancer deux fois, déposer : ce motif se répète."},
+ {titre:"Le tour du pâté de maisons", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(3,AV,AV,DE,AV,TD)],
+  aide:"Sur chaque rue : avancer, avancer, déposer, avancer, tourner. Ça se répète."},
+ {titre:"Avant et après la boucle", x:0, y:6, dir:"E", blocs:BLR, max:8, sol:[AV,TG,REP(4,AV),DE,TD,AV,DE],
+  aide:"Place d'abord le robot, puis la boucle pour la longue rue, puis la fin."},
+ {titre:"Trouve l'erreur : la boucle", type:"bug", x:0, y:3, dir:"E", blocs:BLR0, max:4, sol:[REP(3,AV,AV,DE)], depart:[REP(3,AV,DE,AV)],
+  aide:"Où le robot essaie-t-il de déposer le premier colis ? Est-il à côté d'une maison ?"},
+ {titre:"Deux boucles à la suite", x:0, y:1, dir:"E", blocs:BLR, max:7, sol:[REP(5,AV),DE,TD,REP(4,AV),DE],
+  aide:"Une boucle pour la première rue, déposer, tourner, une boucle pour la deuxième rue."},
+ {titre:"La rue en escalier", x:0, y:7, dir:"E", blocs:BLR, max:7, sol:[REP(3,AV,TG,AV,TD,DE)],
+  aide:"Une marche : avancer, tourner, avancer, tourner, déposer. Elle se répète."},
+ {titre:"Une boucle dans une boucle", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(4,REP(3,AV),TD,DE)],
+  aide:"Sur chaque côté : avancer 3 fois, tourner, déposer. Ce motif se répète 4 fois."},
+ {titre:"Trouve les erreurs !", type:"bug", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(4,REP(3,AV),TD,DE)], depart:[REP(4,REP(2,AV),TD,DE)],
+  aide:"Compte les cases entre deux virages."},
+ {titre:"Le quartier en L", x:0, y:1, dir:"E", blocs:BLR, max:12, sol:[REP(3,AV),DE,REP(3,AV),TD,REP(3,AV),DE,REP(3,AV),DE],
+  aide:"Les maisons sont toutes les 3 cases : utilise des boucles « répéter 3 fois avancer »."},
+ {titre:"Le livreur pressé", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(3,AV,AV,DE,TD)],
+  aide:"Avec 5 blocs seulement : trouve le motif qui se répète entre deux maisons."},
+ {titre:"Trouve l'erreur : le pâté", type:"bug", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(3,AV,AV,DE,AV,TD)], depart:[REP(3,AV,AV,DE,AV,TG)],
+  aide:"Le robot tourne-t-il du bon côté au coin de la rue ?"},
+ {titre:"Défi : la grande tournée", defi:true, h:10, x:0, y:1, dir:"E", blocs:BLR, max:15, sol:[REP(2,REP(6,AV),DE,TD,AV,AV,TD,REP(6,AV),DE,TG,AV,AV,TG)],
+  aide:"Deux rues forment le motif : une vers la droite, descendre, une vers la gauche, descendre."},
+ {titre:"Défi : la boucle triple", defi:true, x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(2,REP(2,REP(3,AV),DE),TD)],
+  aide:"Deux maisons par rue, deux rues. Il faut une boucle dans une boucle dans une boucle !"},
+ {titre:"Défi : la ville", defi:true, x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(4,REP(2,AV,AV,DE),TD)],
+  aide:"8 maisons, 2 par rue, 4 rues autour du parc."},
+];
+
+const L5R = [
+ {titre:"Échauffement", x:0, y:3, dir:"E", blocs:BLR, max:4, sol:[REP(3,AV,AV,DE)],
+  aide:"Avancer deux fois, déposer : ce motif se répète."},
+ {titre:"Le tour du pâté", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(3,AV,AV,DE,AV,TD)],
+  aide:"Écris une rue, puis répète-la."},
+ {titre:"Une boucle dans une boucle", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(4,REP(3,AV),TD,DE)],
+  aide:"Avancer 3 fois, tourner, déposer : 4 fois."},
+ {titre:"Trouve l'erreur !", type:"bug", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(4,REP(3,AV),TD,DE)], depart:[REP(4,REP(3,AV),TG,DE)],
+  aide:"Regarde où le robot quitte la route : de quel côté doit-il tourner ?"},
+ {titre:"La rue en escalier", x:0, y:7, dir:"E", blocs:BLR, max:7, sol:[REP(3,AV,TG,AV,TD,DE)],
+  aide:"Une marche, puis déposer : ce motif se répète."},
+ {titre:"Le quartier en L", x:0, y:1, dir:"E", blocs:BLR, max:9, sol:[REP(2,REP(3,AV),DE),TD,REP(2,REP(3,AV),DE)],
+  aide:"Sur chaque rue : avancer 3 fois puis déposer, deux fois. Il faut des boucles dans des boucles."},
+ {titre:"Les quatre coins", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(4,REP(2,AV,AV,DE),TD)],
+  aide:"Deux maisons par rue, quatre rues."},
+ {titre:"Trouve l'erreur : les quatre coins", type:"bug", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(4,REP(2,AV,AV,DE),TD)], depart:[REP(4,REP(2,AV,DE,AV),TD)],
+  aide:"Où le robot dépose-t-il le premier colis ? Est-il juste à côté de la maison 1 ?"},
+ {titre:"La grande tournée", h:10, x:0, y:1, dir:"E", blocs:BLR, max:15, sol:[REP(2,REP(6,AV),DE,TD,AV,AV,TD,REP(6,AV),DE,TG,AV,AV,TG)],
+  aide:"Deux rues forment le motif : une vers la droite, descendre, une vers la gauche, descendre."},
+ {titre:"Trouve les erreurs !", type:"bug", h:10, x:0, y:1, dir:"E", blocs:BLR, max:15, sol:[REP(2,REP(6,AV),DE,TD,AV,AV,TD,REP(6,AV),DE,TG,AV,AV,TG)], depart:[REP(2,REP(6,AV),DE,TG,AV,AV,TG,REP(6,AV),DE,TD,AV,AV,TD)],
+  aide:"Les demi-tours sont-ils dans le bon sens ?"},
+ {titre:"La boucle triple", x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(2,REP(2,REP(3,AV),DE),TD)],
+  aide:"Deux maisons par rue, deux rues : une boucle dans une boucle dans une boucle."},
+ {titre:"Le livreur pressé", x:1, y:1, dir:"E", blocs:BLR, max:5, sol:[REP(3,AV,AV,DE,TD)],
+  aide:"5 blocs seulement : quel est le motif entre deux maisons ?"},
+ {titre:"La spirale", x:1, y:1, dir:"E", blocs:BLR, max:10, sol:[REP(2,REP(5,AV),DE,TD),REP(2,REP(3,AV),DE,TD)],
+  aide:"Deux longues rues de 5 cases, puis deux rues de 3 cases."},
+ {titre:"Trouve l'erreur : la spirale", type:"bug", x:1, y:1, dir:"E", blocs:BLR, max:10, sol:[REP(2,REP(5,AV),DE,TD),REP(2,REP(3,AV),DE,TD)], depart:[REP(2,REP(4,AV),DE,TD),REP(2,REP(3,AV),DE,TD)],
+  aide:"Compte les cases de la première rue."},
+ {titre:"Le grand carré", w:9, h:9, x:1, y:1, dir:"E", blocs:BLR, max:7, sol:[REP(4,REP(2,REP(3,AV),DE),TD)],
+  aide:"Deux maisons par côté, toutes les 3 cases, et 4 côtés."},
+ {titre:"Le peigne", x:0, y:1, dir:"E", blocs:BLR, max:12, sol:[REP(3,AV,TD,AV,AV,DE,TG,TG,AV,AV,TD,AV)],
+  aide:"Une dent du peigne : descendre la petite rue, déposer, remonter. Puis on passe à la dent suivante."},
+ {titre:"Défi : le double peigne", defi:true, x:0, y:4, dir:"E", blocs:BLR, max:15, sol:[REP(3,AV,AV,TD,AV,DE,TG,TG,AV,AV,DE,TG,TG,AV,TG)],
+  aide:"À chaque carrefour, une maison en bas puis une maison en haut."},
+ {titre:"Défi : le double escalier", defi:true, x:0, y:7, dir:"E", blocs:BLR, max:14, sol:[REP(3,AV,TG,AV,TD),DE,REP(3,AV,TD,AV,TG),DE],
+  aide:"On monte trois marches, on livre, on descend trois marches, on livre."},
+ {titre:"Défi : la grande spirale", defi:true, w:9, h:9, x:1, y:1, dir:"E", blocs:BLR, max:15, sol:[REP(2,REP(6,AV),DE,TD),REP(2,REP(4,AV),DE,TD),REP(2,REP(2,AV),DE,TD)],
+  aide:"Les rues raccourcissent de 2 cases tous les deux virages : 6, 6, 4, 4, 2, 2."},
+ {titre:"Défi : la ville aux 9 maisons", defi:true, w:9, h:9, x:1, y:1, dir:"E", blocs:BLR, max:6, sol:[REP(3,REP(3,AV,AV,DE),TD)],
+  aide:"Une maison toutes les deux cases, 3 maisons par rue, 3 rues."},
+];
+[["peintre",P6],["peintre",P5],["jardin",J6],["jardin",J5],["livreur",L6R],["livreur",L5R]].forEach(([j,T])=>T.forEach(L=>{ prepare(L, j); if(!L.defi && L.type!=="prevois") L.voir=true; }));
+
 const PACKS = {
   "6e": {key:"staal-laby6-", levels:L6, start:"l_start"},
-  "5e": {key:"staal-nombres5-", levels:L5, start:"l_start5"}
+  "5e": {key:"staal-nombres5-", levels:L5, start:"l_start5"},
+  "peintre6": {key:"staal-peintre6-", levels:P6, start:"l_start"}, "peintre5": {key:"staal-peintre5-", levels:P5, start:"l_start"},
+  "jardin6": {key:"staal-jardin6-", levels:J6, start:"l_start"}, "jardin5": {key:"staal-jardin5-", levels:J5, start:"l_start"},
+  "livreur6": {key:"staal-livreur6-", levels:L6R, start:"l_start"}, "livreur5": {key:"staal-livreur5-", levels:L5R, start:"l_start"}
 };
 
 function init(root, pack, opts){
@@ -714,11 +1115,19 @@ function levelsBar(){
 }
 const TB = k => { const t={kind:"block", type:"l_"+k}; const L=LEVELS[cur];
   if(k==="repeter") t.fields={N:3};
+  if(k==="peindre") t.fields={C: L.c0 || premCouleur(L.sol||L.prog||[]) || "r"};
   if(CALC.includes(k)){ const f=L.fixe&&L.fixe[k]; t.fields={N: f!==undefined?f:(k==="multiplier"?2:k==="ajouter"?3:1)}; }
   return t; };
 const statique = L => ["prevois","coffre"].includes(L.type);
+function consigneJeu(L){
+  if(L.jeu==="peintre") return L.cache ? "Reproduis le modèle (dessiné sous la grille) : peins exactement ces cases, avec les bonnes couleurs, sans rien peindre en trop." : "Peins exactement les cases en pointillés, avec la bonne couleur, sans rien peindre en trop.";
+  if(L.jeu==="jardin") return L.panier ? `Range toutes les pommes dans la caisse. Attention : le panier ne contient que <b>${L.panier} pommes</b> ; vide-le sur la caisse avant qu'il déborde !` : "Ramasse toutes les pommes du jardin, dans l'ordre que tu veux.";
+  const n=L.map.join("").replace(/[^1-9]/g,"").length;
+  return `Livre les ${n} colis dans l'ordre : ${[...Array(n)].map((_,i)=>"maison "+(i+1)).join(", puis ")}. Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.`;
+}
 function consigne(L){
   if(L.consigne) return L.consigne;
+  if(L.jeu) return (L.type==="bug" ? "<b>Ce programme ne marche pas : corrige-le.</b> " : "") + consigneJeu(L);
   if(L.type==="prevois") return L.v0!==undefined ? "Sans lancer le programme, prévois le nombre qu'affichera le robot en arrivant au drapeau." : "Sans lancer le programme, prévois sur quel drapeau (A, B ou C) le robot va s'arrêter.";
   if(L.type==="coffre") return "Le programme est déjà écrit. Trouve avec quel nombre le robot doit partir pour ouvrir la porte.";
   if(L.type==="bug") return "Ce programme ne marche pas. Corrige-le pour que le robot arrive au drapeau.";
@@ -738,7 +1147,8 @@ function load(i){
   levelsBar(); msg("");
   /* boutons */
   let btns="";
-  if(L.type==="prevois" && L.v0===undefined) btns = `<span class="lask">Ma réponse :</span>${["A","B","C"].map(k=>`<button class="btn lchoice" data-k="${k}">Drapeau ${k}</button>`).join("")}`;
+  if(L.type==="prevois" && L.jeu) btns = `<label class="lask" for="lin">${L.qlab}</label><input id="lin" class="lin" inputmode="numeric" autocomplete="off"><button class="btn primary" id="lgo">Vérifier en lançant</button>`;
+  else if(L.type==="prevois" && L.v0===undefined) btns = `<span class="lask">Ma réponse :</span>${["A","B","C"].map(k=>`<button class="btn lchoice" data-k="${k}">Drapeau ${k}</button>`).join("")}`;
   else if(L.type==="prevois") btns = `<label class="lask" for="lin">Le robot affichera :</label><input id="lin" class="lin" inputmode="text" autocomplete="off"><button class="btn primary" id="lgo">Vérifier en lançant</button>`;
   else if(L.type==="coffre") btns = `<label class="lask" for="lin">Le robot part avec :</label><input id="lin" class="lin" inputmode="text" autocomplete="off"><button class="btn primary" id="lgo">⚑ Lancer</button>`;
   else btns = `<button class="btn primary" id="lrun">⚑ Lancer le programme</button><button class="btn" id="lreset">↺ Remettre le robot</button>${L.type==="bug"?`<button class="btn" id lrestart>Reprendre le programme du début</button>`:""}`;
@@ -796,6 +1206,7 @@ function build(parent, list, ws){
   const mk=n=>{ const b=ws.newBlock("l_"+n[0]); b.initSvg();
     if(n[0]==="repeter"){ b.setFieldValue(n[1],"N"); chain(b.getInput("DO").connection, n[2]); }
     else if(CALC.includes(n[0])) b.setFieldValue(n[1],"N");
+    else if(n[0]==="peindre") b.setFieldValue(n[1],"C");
     b.render(); return b; };
   const chain=(conn,l)=>{ let c=conn; l.forEach(n=>{ const b=mk(n); c.connect(b.previousConnection); c=b.nextConnection; }); };
   chain(parent.nextConnection, list);
@@ -809,7 +1220,7 @@ function save(){ if(!WS || statique(LEVELS[cur])) return; try{ store.set("prog-"
 function nb(){ return WS.getAllBlocks(false).filter(b=>b.type!==P.start).length; }
 function count(){ if(!WS) return; const L=LEVELS[cur]; if(statique(L)) return; const el=document.getElementById("lcount"); if(el) el.innerHTML = `Blocs utilisés : <b>${nb()}</b> sur ${L.max} au maximum`; }
 function place(x, y, d, anim){
-  const L=LEVELS[cur], {R}=parse(L); if(x===undefined){ x=R[0]; y=R[1]; d=DIRS[L.dir]; angle=d*90; setVal(L.type==="coffre"||L.type==="formule"?"?":L.v0); doorsReset(); }
+  const L=LEVELS[cur], {R}=parse(L); if(x===undefined){ x=R[0]; y=R[1]; d=DIRS[L.dir]; angle=d*90; if(L.jeu){ document.getElementById("lmaze").innerHTML=mazeSVG(L); compteur(L,0,0); } setVal(L.type==="coffre"||L.type==="formule"?"?":L.v0); doorsReset(); }
   if(L.noir) eclaire(x, y);
   const bot=document.getElementById("lbot"); if(!bot) return;
   const tr = anim ? "transform .32s ease-in-out" : "none";
@@ -837,6 +1248,14 @@ function animate(res, fin, fast){
     const a=res.acts[k++]; if(WS && a.id) WS.highlightBlock(a.id);
     if(a.t==="look"){ timer=setTimeout(step, fast?40:90); return; }
     if(a.t==="calc"){ setVal(a.v); const v=document.getElementById("lval"); if(v){ v.classList.remove("pop"); void v.getBBox(); v.classList.add("pop"); } timer=setTimeout(step, fast?250:520); return; }
+    if(a.t==="paint"){ const g=document.getElementById("lpaint"); if(g){ const old=document.getElementById(`pt-${a.x}-${a.y}`); if(old) old.remove();
+        g.insertAdjacentHTML("beforeend", `<rect id="pt-${a.x}-${a.y}" class="lpt" x="${a.x*CELL+3}" y="${a.y*CELL+3}" width="${CELL-6}" height="${CELL-6}" rx="5" fill="${COUL[a.c]}"/>`); }
+      compteur(LEVELS[cur], a.ok); timer=setTimeout(step, fast?160:300); return; }
+    if(a.t==="pick"||a.t==="empty"){ if(a.t==="pick"){ const ap=document.getElementById("ap-"+a.k.replace(",","-")); if(ap) ap.classList.add("pris"); }
+      else { const c=document.getElementById("lcrate"); if(c) c.textContent=a.c; }
+      compteur(LEVELS[cur], a.n, a.b); timer=setTimeout(step, fast?200:420); return; }
+    if(a.t==="drop"){ const h=document.getElementById("lh-"+a.h); if(h) h.classList.add("livre"); compteur(LEVELS[cur], a.n); timer=setTimeout(step, fast?220:480); return; }
+    if(a.t==="rien"){ const bot=document.getElementById("lbot"); bot.classList.remove("lnon"); void bot.getBBox(); bot.classList.add("lnon"); timer=setTimeout(step, 500); return; }
     if(a.t==="open"){ const g=document.querySelector(`.ldoor[data-k="${a.k}"]`); if(g) g.classList.add("open"); timer=setTimeout(step, 260); return; }
     if(a.t==="turn") angle += a.k*90;
     if(a.t==="bump"||a.t==="locked"){ const bot=document.getElementById("lbot"); const dx=D[a.d][0]*10, dy=D[a.d][1]*10; bot.style.transition="transform .15s"; bot.style.transform=`translate(${a.x*CELL+CELL/2+dx}px, ${a.y*CELL+CELL/2+dy}px) rotate(${angle}deg)`;
@@ -856,6 +1275,20 @@ function win(extra){
   if(!avant && SUB.every(i=>d.includes(i)) && OPT.onFin) OPT.onFin(d);
 }
 function failMsg(res){
+  const L=LEVELS[cur], I=res.info||{}, pl=(n,m)=>`${n} ${m}${n>1?"s":""}`;
+  if(L.jeu){
+    if(res.end==="mur") return L.jeu==="livreur" ? "<b>Attention !</b> Le robot ne peut rouler que sur la route grise. Regarde où il s'est arrêté, puis corrige ton programme." : L.jeu==="jardin" ? "<b>Aïe !</b> Le robot s'est cogné contre une haie. Regarde où il s'est arrêté, puis corrige ton programme." : "<b>Aïe !</b> Le robot est sorti de la toile. Regarde où il s'est arrêté, puis corrige ton programme.";
+    if(res.end==="dessin"){ const t=[]; if(I.manque) t.push(`${pl(I.manque,"case")} du modèle ${I.manque>1?"ne sont pas peintes":"n'est pas peinte"}`); if(I.couleur) t.push(`${pl(I.couleur,"case")} ${I.couleur>1?"ont":"a"} la mauvaise couleur`); if(I.trop) t.push(`${pl(I.trop,"case")} ${I.trop>1?"sont peintes":"est peinte"} en trop (hors du modèle)`);
+      return `<b>Presque !</b> Le dessin n'est pas encore exactement le modèle : ${t.join(", ")}.`; }
+    if(res.end==="rien") return "<b>Il n'y a pas de pomme ici !</b> Le robot a voulu ramasser sur une case vide. Regarde où il s'est arrêté.";
+    if(res.end==="plein") return `<b>Le panier est plein !</b> Il ne contient que ${L.panier} pommes : va d'abord le vider dans la caisse.`;
+    if(res.end==="pascaisse") return "<b>Il n'y a pas de caisse ici !</b> Le panier se vide seulement quand le robot est sur la caisse.";
+    if(res.end==="pasmaison") return "<b>Aucune maison à côté !</b> Pour déposer un colis, le robot doit être sur la route, juste à côté de la maison.";
+    if(res.end==="mauvaise") return `<b>Mauvaise maison !</b> Ce colis était pour la maison n° ${I.attendu} : il faut livrer les maisons dans l'ordre.`;
+    if(res.end==="boucle") return "<b>Le programme est beaucoup trop long !</b> Vérifie le nombre de répétitions.";
+    if(L.jeu==="jardin") return I.panier ? `<b>Presque !</b> Il reste des pommes dans le panier : vide-le dans la caisse.` : `<b>Presque !</b> Le programme est fini, mais il reste des pommes dans le jardin.`;
+    return "<b>Presque !</b> Le programme est fini, mais il reste des colis à livrer.";
+  }
   if(res.end==="mur") return "<b>Aïe !</b> Le robot s'est cogné contre une haie. Regarde où il s'est arrêté, puis corrige ton programme.";
   if(res.end==="porte"){ const a=res.acts[res.acts.length-1]; if(LEVELS[cur].muet) return `<b>La porte reste fermée !</b> Le robot affiche ${fmtN(a.v)}, mais ce n'est pas le code. Relis l'indice gravé sur la porte.`; return `<b>La porte reste fermée !</b> Le robot affiche ${fmtN(a.v)}, mais le code de la porte est ${fmtN(a.code)}.`; }
   if(res.end==="boucle") return "<b>Le programme est beaucoup trop long !</b> Vérifie le nombre de répétitions.";
@@ -889,6 +1322,12 @@ function runTests(L, prog, i, lines){
 function check(ans){
   stop(); place(); msg("");
   const L=LEVELS[cur];
+  if(L.type==="prevois" && L.jeu){
+    const v=Number(ans.replace(",",".")); if(ans==="" || !isFinite(v)){ msg("Écris un nombre.", "ko"); return; }
+    const res=simulate(L, L.prog);
+    animate(res, ()=>{ if(v===res.v) win(` Tu avais prévu ${fmtN(v)} : c'est exact.`); else msg(`<b>Raté !</b> Tu avais prévu ${fmtN(v)}, mais la bonne réponse est ${fmtN(res.v)}. Relis le programme bloc par bloc en suivant le robot avec ton doigt.`, "ko"); });
+    return;
+  }
   if(L.type==="prevois" && L.v0===undefined){
     const res=simulate(L, L.prog);
     animate(res, ()=>{ if(ans===res.flag) win(` Le robot s'est bien arrêté sur le drapeau ${res.flag}.`); else msg(`<b>Raté !</b> Tu avais choisi le drapeau ${ans}, mais le robot s'est arrêté sur le drapeau ${res.flag}. Relis le programme bloc par bloc en suivant le robot.`, "ko"); });
@@ -907,5 +1346,5 @@ function check(ans){
 }
 function levels(pack){ return PACKS[pack].levels.map(L=>({t:L.titre, defi:!!L.defi})); }
 function destroy(){ OPT={}; stop(); if(WS2){ const w=WS2; WS2=null; w.dispose(); } if(RO){ RO.disconnect(); RO=null; } if(WS){ const w=WS; WS=null; w.dispose(); } }
-return {init, destroy, levels, L6, L5, simulate, blocksIn, PACKS, parse};
+return {init, destroy, levels, L6, L5, simulate, blocksIn, PACKS, parse, trace};
 })();
