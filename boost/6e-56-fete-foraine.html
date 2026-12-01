@@ -443,8 +443,9 @@ function standPeche(i){
     rafId = requestAnimationFrame(tick); };
   ducks.forEach(d => { d.b.style.left = "0"; d.b.style.top = "0"; d.b.onclick = () => { if (fini) return; fini = true; ducks.forEach(e => { if (e.c.ok) e.b.classList.add("good"); }); if (!d.c.ok) d.b.classList.add("bad");
     verdict(d.c.ok, Q.expl, Q.choix.find(x => x.ok).h); }; });
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { ducks.forEach((d, j) => { d.x = 20 + (j % 3) * (W() / 3); d.b.style.transform = `translate(${d.x}px,${d.y}px)`; }); }
-  else tick();
+  /* les canards nagent toujours (même si l'ordinateur demande moins d'animations : c'est le principe du jeu), juste plus lentement */
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) ducks.forEach(d => d.v *= .6);
+  tick();
 }
 /* ---- stand 5 : train fantôme ---- */
 function standTrain(i){ const g = [gSurMed, gNature, gLongueur, gMedFig, gNature, pick([gPerim, gDef, gSurMed])][i]; jouerQCM(g()); }

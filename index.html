@@ -1800,13 +1800,9 @@ function outil(jeu){
       <div class="shd"><span class="snum">${nomSeance(J,sid)}</span><span class="pastille">${libre?"Quand tu veux, chez toi":"1 h en salle informatique"}</span></div>
       <h2>${esc(S.titre)}</h2>
       <p class="sphr">${libre?"Pour t'entraîner ou t'amuser chez toi, quand tu veux. ":""}${S.phrase}</p>
-      <ol class="sniv" data-niv="${S.niv.join(",")}" aria-label="${U[1]} de cette ${libre?"partie":"séance"}">${S.niv.map((i,k)=>`<li class="${d.includes(i)?"ok":""}"><b>${k+1}</b></li>`).join("")}</ol>
       <div class="sft"><span class="sprog${ok===tot?" ok":""}">${ok===tot?`Tout est réussi : ${tot} sur ${tot} ✓`:ok?`${reussis(ok,J)} sur ${tot}`:`${tot} ${U[1]}`}</span><span class="btn primary">${ok===tot?"Revoir":ok?"Continuer":"Commencer"} →</span></div></a>`; };
   app.innerHTML = `<div class="head"><span class="eyebrow">Informatique · ${J.eyebrow||(J.tab?"tableur":"programmation")}</span><h1>${J.carte.h}</h1><p>${intro}</p></div>
     <div class="seances">${J.seances.map((S,i)=>bloc(S,"s"+(i+1))).join("")}${J.libre?bloc(J.libre,"libre"):""}${ZONES(J).filter(Z=>secretOuvert(J,Z)).map(Z=>`<a class="seance sk-carte" href="#${jeu}/${Z.id}"><div class="shd"><span class="snum">${nomSeance(J,Z.id)}</span><span class="pastille">${secretFini(J,Z)?"Badge : "+esc(Z.badge):"Accès réservé"}</span></div><h2>${esc(Z.titre)}</h2><p class="sphr">Tu as trouvé le passage secret de la séance ${Z.apres.slice(1)}. Garde-le pour toi !</p><div class="sk-mot sk-mini">${skLettres(Z,d)}</div><div class="sft"><span class="sprog">${Z.niv.filter(i=>d.includes(i)).length} sur ${Z.niv.length}</span><span class="btn primary">Entrer →</span></div></a>`).join("")}</div>`;
-  /* noms des niveaux, lus dans le jeu lui-même */
-  chargerMoteur(J, false).then(()=>{ const M=moteur(J); if(!M || !M.levels || location.hash.slice(1)!==jeu) return; const T=M.levels(packDe(J));
-    app.querySelectorAll(".sniv").forEach(ol=>{ ol.dataset.niv.split(",").map(Number).forEach((i,k)=>{ const li=ol.children[k], t=T[i]; if(!li||!t) return; li.innerHTML=`<b>${k+1}</b> ${esc(t.t)}`; if(t.defi) li.classList.add("defi"); }); }); }).catch(()=>{});
 }
 function seancePage(jeu, sid){
   const J=JEUX[jeu], C=CLASSES[J.cls], S=seanceDe(J,sid), libre=sid==="libre", nom=nomSeance(J,sid), U=UNITE(J), tot=S.niv.length;
