@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le parc du temps — 6e · Les durées</title>
+<!-- Séance BOOST « Le parc du temps » — 6e, chapitre 7 (les durées).
+     Fichier autonome : aucun compte, aucun prénom, aucune donnée envoyée.
+     Seuls les tickets gagnés sont gardés dans le navigateur de l'élève (localStorage). -->
+<style>
+@font-face{font-family:Lexend;font-weight:400;src:url(../lib/fonts/lexend-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:500;src:url(../lib/fonts/lexend-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:600;src:url(../lib/fonts/lexend-latin-600-normal.woff2) format("woff2")}
+:root{--ink:#1d2340;--muted:#5b6283;--bg:#fff8ec;--card:#ffffff;--line:#e6dcc6;--red:#e0433a;--yel:#ffc93c;--teal:#14a39a;--blue:#2f6fd6;--pur:#7d4cc9;--ok:#1f9d55;--ko:#d23b3b;--okbg:#e5f6ec;--kobg:#fdeaea}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Lexend,Arial,sans-serif;font-size:20px;line-height:1.5;color:var(--ink);background:var(--bg);min-height:100vh;padding-bottom:80px}
+button{font:inherit;color:inherit;cursor:pointer}
+.bunting{height:34px;background:
+  linear-gradient(135deg,transparent 50%,var(--bg) 50%) 0 0/34px 34px repeat-x,
+  repeating-linear-gradient(90deg,var(--red) 0 34px,var(--yel) 34px 68px,var(--teal) 68px 102px,var(--blue) 102px 136px)}
+.wrap{max-width:1040px;margin:0 auto;padding:12px 18px}
+h1{font-weight:600;font-size:38px;line-height:1.15;margin:10px 0 4px}
+h2{font-weight:600;font-size:28px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tk{display:inline-flex;align-items:center;gap:8px;background:var(--yel);border:2px solid var(--ink);border-radius:12px;padding:4px 14px;font-weight:600;box-shadow:3px 3px 0 var(--ink)}
+.tk svg{width:26px;height:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:14px}
+.stand{position:relative;text-align:left;background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:0;overflow:hidden;box-shadow:4px 4px 0 var(--ink);transition:transform .12s}
+.stand:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.stand .roof{height:22px;background:repeating-linear-gradient(90deg,var(--c) 0 26px,#fff 26px 52px);border-bottom:2px solid var(--ink)}
+.stand .in{padding:12px 16px 14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center}
+.stand .ic{font-size:46px;line-height:1;text-align:center}
+.stand h3{margin:0;font-size:22px;font-weight:600}
+.stand p{margin:2px 0 0;font-size:16px;color:var(--muted);line-height:1.35}
+.stand .md{position:absolute;top:30px;right:10px;font-size:15px;font-weight:600;border-radius:999px;padding:1px 10px;border:2px solid var(--ink);background:#fff}
+.md.or{background:#ffd84d}.md.argent{background:#dfe4ee}.md.bronze{background:#f0b583}
+.boss{grid-column:1/-1}
+.panel{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:18px 20px;box-shadow:4px 4px 0 var(--ink);margin-top:14px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.back{background:#fff;border:2px solid var(--ink);border-radius:999px;padding:4px 16px;font-weight:600}
+.dots{display:flex;gap:6px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink);background:#fff;display:block}
+.dots i.ok{background:var(--ok)}.dots i.ko{background:var(--ko)}.dots i.cur{background:var(--yel)}
+.q{font-size:24px;font-weight:500;margin:6px 0 12px}
+.ch{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.ch button,.btn{min-width:120px;min-height:56px;padding:6px 18px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:22px;font-weight:500;box-shadow:3px 3px 0 var(--ink)}
+.ch button:hover:not(:disabled),.btn:hover{background:#fff4d6}
+.ch button.good{background:var(--okbg);border-color:var(--ok);box-shadow:3px 3px 0 var(--ok)}
+.ch button.bad{background:var(--kobg);border-color:var(--ko);box-shadow:3px 3px 0 var(--ko)}
+.ch button:disabled{cursor:default}
+.btn.go{background:var(--teal);color:#fff}
+.btn.go:hover{background:#0f8a82}
+.fb{margin-top:14px;border-radius:14px;padding:12px 16px;border:2px solid}
+.fb.ok{background:var(--okbg);border-color:var(--ok)}.fb.ko{background:var(--kobg);border-color:var(--ko)}
+.fb b.t{display:block;font-size:22px}
+.fb .nx{margin-top:10px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.1;margin:0 3px;font-size:.92em}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
+.fr>span:last-child{padding:0 3px}
+svg text{font-family:Lexend,Arial,sans-serif}
+.axis{width:100%;height:auto;display:block;touch-action:manipulation}
+.axis.aim{cursor:crosshair}
+/* chamboule-tout */
+.tt{border-collapse:collapse;margin:8px auto 4px;font-size:22px;background:#fff}.tt th,.tt td{border:2px solid var(--ink);padding:8px 16px;text-align:center}.tt tr:first-child th{background:#efe7ff}.tt tr th:first-child{text-align:left;background:#fff6dc}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}
+.pairs .col{display:grid;gap:10px;align-content:start}
+.can{min-height:62px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:21px;padding:6px 10px;box-shadow:3px 3px 0 var(--ink)}
+.can.sel{background:var(--yel)}
+.can.done{background:var(--okbg);border-color:var(--ok);box-shadow:none;opacity:.55;cursor:default}
+.can.shake{animation:sh .35s}
+@keyframes sh{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.lives{font-weight:600}
+/* karts */
+.track{display:grid;gap:10px;margin:8px 0}
+.kart{display:flex;align-items:center;gap:12px;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:6px 14px;font-size:24px;font-weight:500;box-shadow:3px 3px 0 var(--ink);text-align:left}
+.kart .car{font-size:34px}
+.kart.placed{opacity:.35;box-shadow:none;cursor:default}
+.podium{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:62px;border:2px dashed var(--muted);border-radius:14px;padding:6px 10px;margin:6px 0}
+.podium span.p{border:2px solid var(--ink);border-radius:10px;background:var(--yel);padding:2px 12px;font-size:22px}
+.podium span.p.bad{background:var(--kobg);border-color:var(--ko)}
+.podium .sign{font-size:22px;font-weight:600}
+/* pêche */
+.pond{position:relative;height:330px;border:2px solid var(--ink);border-radius:20px;overflow:hidden;background:linear-gradient(#8fd6f2,#3fa7d6)}
+.pond .wave{position:absolute;left:0;right:0;height:16px;background:radial-gradient(circle at 10px -4px,transparent 12px,rgba(255,255,255,.45) 13px) 0 0/40px 16px repeat-x}
+.duck{position:absolute;width:150px;height:96px;border:0;background:none;padding:0}
+.duck svg{width:150px;height:96px;display:block;overflow:visible}
+.duck .lab{position:absolute;left:0;right:0;top:57px;height:28px;line-height:28px;text-align:center;font-size:22px;font-weight:600;color:var(--ink);pointer-events:none}
+.duck.good svg .body{fill:#7be3a0}.duck.bad svg .body{fill:#f59a9a}
+/* figures */
+.figs{display:flex;gap:14px;flex-wrap:wrap}
+.figs button{padding:6px;background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink)}
+.figs button.good{background:var(--okbg);border-color:var(--ok)}.figs button.bad{background:var(--kobg);border-color:var(--ko)}
+.figs svg{display:block;width:230px;height:170px}
+.center{text-align:center}
+.medal{font-size:84px;line-height:1}
+.coaster{width:100%;height:auto;display:block;margin:4px 0 8px}
+.small{font-size:16px;color:var(--muted)}
+.legend{font-size:17px;color:var(--muted);margin-top:4px}
+@media (max-width:640px){body{font-size:18px}h1{font-size:30px}.q{font-size:21px}.pairs{gap:10px}.can{font-size:18px}}
+@media (prefers-reduced-motion:reduce){.stand,.can{transition:none;animation:none}}
+#laats-bar{position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;gap:8px;font-family:Arial,sans-serif}
+#laats-bar a,#laats-bar button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid #15213b;background:#ffffff;color:#15213b;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;box-shadow:0 2px 8px rgba(21,33,59,.25)}
+#laats-bar a:hover,#laats-bar button:hover{background:#fff4d6}
+#laats-bar svg{width:18px;height:18px}
+</style>
+</head>
+<body>
+<div class="bunting" aria-hidden="true"></div>
+<main class="wrap" id="app"></main>
+
+<div id="laats-bar">
+  <a href="../index.html#boost-6e" aria-label="Retour aux séances BOOST"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Retour</a>
+  <button type="button" id="laats-fs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Plein écran</span></button>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ================= outils ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const NB = " ";
+const ent = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+/* Les nombres sont stockés en MILLIÈMES (entiers) : aucune erreur d'arrondi. */
+function F(k){ const a = Math.floor(k / 1000), r = k % 1000; let s = ent(a); if (r) s += "," + String(r).padStart(3, "0").replace(/0+$/, ""); return s; }
+function Fx(k, n){ const a = Math.floor(k / 1000), r = String(k % 1000).padStart(3, "0").slice(0, n); return n ? ent(a) + "," + r : ent(a); }
+const fr = (n, d) => `<span class="fr"><span>${ent(n)}</span><span>${ent(d)}</span></span>`;
+const fracDec = k => k % 100 === 0 ? fr(k / 100, 10) : k % 10 === 0 ? fr(k / 10, 100) : fr(k, 1000);
+const NOMS = ["dixième", "centième", "millième"];
+function digits(k){ const r = k % 1000; return [Math.floor(r / 100), Math.floor(r / 10) % 10, r % 10]; }
+function decomp(k){ const a = Math.floor(k / 1000), d = digits(k), t = []; if (a) t.push(ent(a)); d.forEach((x, i) => { if (x) t.push(fr(x, [10, 100, 1000][i])); }); return t.length >= 2 ? t.join(" + ") : null; }
+function phrase(k){ const a = Math.floor(k / 1000), d = digits(k), t = []; if (a) t.push(a + (a > 1 ? " unités" : " unité")); d.forEach((x, i) => { if (x) t.push(x + " " + NOMS[i] + (x > 1 ? "s" : "")); }); if (t.length < 2) return null; return t.length === 2 ? t.join(" et ") : t.slice(0, -1).join(", ") + " et " + t[t.length - 1]; }
+function autres(k){ const w = []; if (k % 1000) w.push(fracDec(k)); const dc = decomp(k); if (dc) w.push(dc); const ph = phrase(k); if (ph) w.push(ph);
+  if (k % 100 === 0 && k % 1000) w.push(ent(k / 100) + " dixièmes"); else if (k % 10 === 0 && k % 100) w.push(ent(k / 10) + " centièmes"); else if (k % 10) w.push(ent(k) + " millièmes"); return w; }
+/* choisit n valeurs distinctes dans une liste */
+function distinct(list, n, excl = []){ const s = new Set(excl), o = []; for (const x of shuf(list)) { if (x >= 0 && !s.has(x)) { s.add(x); o.push(x); if (o.length === n) break; } } return o; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ================= sauvegarde (facultative) ================= */
+const KEY = "laats-durees7";
+let SAVE = {};
+try { SAVE = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { SAVE = {}; }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
+
+/* ================= générateurs de questions ================= */
+/* Les horaires et les durées sont stockés en MINUTES (entiers). */
+function qcm(q, bon, faux, expl, extra = {}){ return Object.assign({ q, choix: shuf([{ h: bon, ok: true }, ...faux.map(h => ({ h, ok: false }))]), expl }, extra); }
+const p2 = n => String(n).padStart(2, "0");
+/* horaire : 14 h 05 */
+const H = t => `${Math.floor(t / 60)}${NB}h${NB}${p2(t % 60)}`;
+/* durée : 2 h 07 min, 45 min, 3 h */
+const D = m => { const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}${NB}h${NB}${p2(r)}${NB}min` : h ? `${h}${NB}h` : `${r}${NB}min`; };
+const MIN = m => `${ent(m)}${NB}min`;
+/* trois pièges distincts, différents de la bonne réponse et valides (on évite les doublons d'écriture) */
+function traps(bon, list, n = 3){ const s = new Set([bon]), o = []; for (const x of list) { if (x && !s.has(x)) { s.add(x); o.push(x); if (o.length === n) break; } } return o; }
+
+/* ---- frise graduée en heures ---- */
+function friseConf(){
+  const t = pick(["5", "10", "10", "15"]);
+  if (t === "5") return { start: R(7, 18) * 60 + pick([0, 30]), step: 5, n: 12, lab: 6, fmt: H };
+  if (t === "10") return { start: R(7, 17) * 60, step: 10, n: 12, lab: 6, fmt: H };
+  return { start: R(7, 16) * 60, step: 15, n: 12, lab: 4, fmt: H };
+}
+function axeSVG(A, opt = {}){
+  const W = 900, H0 = 150, x0 = 40, x1 = 860, y = 92, dx = (x1 - x0) / A.n;
+  let s = `<svg class="axis${opt.aim ? " aim" : ""}" viewBox="0 0 ${W} ${H0}" role="img" aria-label="Frise du temps">`;
+  s += `<line x1="${x0 - 20}" y1="${y}" x2="${x1 + 26}" y2="${y}" stroke="#1d2340" stroke-width="3"/><polygon points="${x1 + 34},${y} ${x1 + 20},${y - 8} ${x1 + 20},${y + 8}" fill="#1d2340"/>`;
+  for (let i = 0; i <= A.n; i++) { const x = x0 + i * dx, big = i % A.lab === 0; s += `<line x1="${x}" y1="${y - (big ? 16 : 9)}" x2="${x}" y2="${y + (big ? 16 : 9)}" stroke="#1d2340" stroke-width="${big ? 3 : 2}"/>`;
+    if (big) s += `<text x="${x}" y="${y + 44}" text-anchor="middle" font-size="24" font-weight="600" fill="#1d2340">${A.fmt(A.start + i * A.step)}</text>`; }
+  (opt.ballons || []).forEach((b, k) => { const x = x0 + b * dx, c = ["#e0433a", "#2f6fd6"][k % 2]; s += `<g><line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y - 40}" stroke="#7d4cc9" stroke-width="2"/><ellipse cx="${x}" cy="${y - 58}" rx="15" ry="19" fill="${c}" stroke="#1d2340" stroke-width="2"/><circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#1d2340" stroke-width="2"/></g>`; });
+  (opt.marks || []).forEach(m => { const x = x0 + m.i * dx; s += `<g><circle cx="${x}" cy="${y}" r="9" fill="${m.c}" stroke="#1d2340" stroke-width="2"/>${m.t ? `<text x="${x}" y="${y - 22}" text-anchor="middle" font-size="20" font-weight="600" fill="${m.c}">${m.t}</text>` : ""}</g>`; });
+  return s + `</svg>`;
+}
+function gLire(){ const A = friseConf(); let i; do { i = R(1, A.n - 1); } while (i % A.lab === 0);
+  const v = A.start + i * A.step, alt = [5, 10, 15].filter(s => s !== A.step);
+  return qcm("Quelle heure indique le ballon sur la frise ?", H(v), traps(H(v), shuf([H(A.start + i * alt[0]), H(A.start + i * alt[1]), H(v + A.step), H(v - A.step)])),
+    `Entre ${H(A.start)} et ${H(A.start + A.lab * A.step)}, il y a ${A.lab} graduations pour ${A.lab * A.step} min : une graduation vaut ${A.step} min. Le ballon est ${i} graduation${i > 1 ? "s" : ""} après ${H(A.start)}, soit ${i * A.step} min plus tard : ${H(v)}.`,
+    { fig: axeSVG(A, { ballons: [i] }) }); }
+function gValeur(){ const A = friseConf();
+  return qcm("Combien de minutes vaut une graduation sur cette frise ?", MIN(A.step), traps(MIN(A.step), shuf([1, 5, 10, 15, 20, 30].map(MIN))),
+    `De ${H(A.start)} à ${H(A.start + A.lab * A.step)}, il s'écoule ${A.lab * A.step} min, partagées en ${A.lab} graduations : ${A.lab * A.step} ÷ ${A.lab} = ${A.step} min.`,
+    { fig: axeSVG(A) }); }
+function gFriseDuree(){ const A = friseConf(); let i, j; do { i = R(1, 5); j = R(i + 2, A.n - 1); } while (i % A.lab === 0 && j % A.lab === 0);
+  const d = (j - i) * A.step;
+  return qcm("Le film commence au ballon rouge et se termine au ballon bleu. Combien de temps dure-t-il ?", D(d), traps(D(d), shuf([D(d + A.step), D(d - A.step), D((j - i) * (A.step === 10 ? 5 : 10)), MIN(j - i)])),
+    `Une graduation vaut ${A.step} min. Entre les deux ballons, il y a ${j - i} graduations : ${j - i} × ${A.step} = ${d} min${d >= 60 ? ` = ${D(d)}` : ""}.`,
+    { fig: axeSVG(A, { ballons: [i, j] }) }); }
+
+/* ---- conversions ---- */
+const CONV = [
+  () => { const m = R(1, 3) * 60 + R(5, 55); return qcm(`${D(m)} = … min`, MIN(m), traps(MIN(m), shuf([MIN(Math.floor(m / 60) * 100 + m % 60), MIN(m - 60), MIN(m + 60), MIN(Math.floor(m / 60) + m % 60)])),
+    `1 h = 60 min, donc ${Math.floor(m / 60)} h = ${Math.floor(m / 60) * 60} min. ${Math.floor(m / 60) * 60} + ${m % 60} = ${m} min.`); },
+  () => { let m; do { m = R(65, 230); } while (m % 60 === 0); const h = Math.floor(m / 60);
+    return qcm(`${MIN(m)} = …`, D(m), traps(D(m), shuf([`${Math.floor(m / 100)}${NB}h${NB}${p2(m % 100)}${NB}min`, D(m - 60), D(m + 60), `${h}${NB}h${NB}${p2(m % 60 + 10)}${NB}min`])),
+    `Dans ${m} min, combien de fois 60 min ? ${h} fois (${h * 60} min), et il reste ${m - h * 60} min : ${m} min = ${D(m)}.`); },
+  () => { const k = R(2, 9); return qcm(`${k}${NB}min = … s`, `${ent(k * 60)}${NB}s`, traps(`${ent(k * 60)}${NB}s`, shuf([`${k * 100}${NB}s`, `${k * 10}${NB}s`, `${ent(k * 60 + 60)}${NB}s`, `${k * 6}${NB}s`])),
+    `1 min = 60 s, donc ${k} min = ${k} × 60 = ${ent(k * 60)} s.`); },
+  () => { const L = [["une demi-heure", 30], ["un quart d'heure", 15], ["trois quarts d'heure", 45]], [w, m] = pick(L);
+    return qcm(`${w[0].toUpperCase() + w.slice(1)}, c'est…`, MIN(m), traps(MIN(m), shuf([MIN(50), MIN(25), MIN(75), MIN(20), MIN(40)])),
+    `Une heure = 60 min. La moitié : 30 min ; le quart : 60 ÷ 4 = 15 min ; trois quarts : 3 × 15 = 45 min.`); },
+  () => { const L = [["1,5", 90], ["0,5", 30], ["2,5", 150], ["0,25", 15], ["1,25", 75], ["0,75", 45], ["0,1", 6], ["1,1", 66]], [w, m] = pick(L);
+    const piege = w.includes(",") ? `${w.split(",")[0]}${NB}h${NB}${w.split(",")[1].padEnd(2, "0")}${NB}min` : D(m);
+    return qcm(`${w}${NB}h = …`, D(m), traps(D(m), shuf([piege, D(m + 10), D(Math.max(5, m - 10))])),
+    `Attention : ${w} h n'est pas ${piege} ! ${w} h = ${w} × 60 min = ${m} min = ${D(m)}.`); },
+];
+const gConv = () => pick(CONV)();
+
+/* ---- horaire d'arrivée, horaire de départ, durée écoulée ---- */
+const CTX_A = [["Un car part à", "Le trajet dure", "À quelle heure arrive-t-il ?"], ["Le film commence à", "Il dure", "À quelle heure se termine-t-il ?"],
+  ["Lina entre au cinéma à", "La séance dure", "À quelle heure sort-elle ?"], ["Le gâteau est mis au four à", "La cuisson dure", "À quelle heure faut-il le sortir ?"],
+  ["Le match commence à", "Il dure", "À quelle heure se termine-t-il ?"], ["Le train quitte Nantes à", "Le voyage dure", "À quelle heure arrive-t-il ?"]];
+function gArrivee(){ let t, d; do { t = R(7, 19) * 60 + R(5, 58); d = R(0, 3) * 60 + R(10, 55); } while ((t % 60) + (d % 60) < 60 || t + d >= 24 * 60 || d < 15);
+  const [a, b, c] = pick(CTX_A), e = t + d, hh = Math.floor(t / 60) + Math.floor(d / 60), mm = t % 60 + d % 60;
+  return qcm(`${a} ${H(t)}. ${b} ${D(d)}. ${c}`, H(e), traps(H(e), shuf([`${hh}${NB}h${NB}${mm}`, H(e - 60), H(e + 60), H(e - 10)])),
+    `${H(t)} + ${D(d)} = ${hh} h ${mm} min. Or ${mm} min = 1 h ${p2(mm - 60)} min : on arrive à <b>${H(e)}</b>.`); }
+const CTX_D = [["Un bus arrive à", "Son trajet a duré", "À quelle heure est-il parti ?"], ["Le film se termine à", "Il a duré", "À quelle heure a-t-il commencé ?"],
+  ["Nathan arrive au collège à", "Il a marché", "À quelle heure est-il parti de chez lui ?"], ["Le gâteau sort du four à", "Il a cuit", "À quelle heure a-t-il été mis au four ?"]];
+function gDepart(){ let e, d; do { e = R(8, 21) * 60 + R(0, 50); d = R(0, 2) * 60 + R(10, 55); } while ((e % 60) >= (d % 60) || e - d < 6 * 60 || d < 15);
+  const [a, b, c] = pick(CTX_D), t = e - d, naive = (Math.floor(e / 60) - Math.floor(d / 60)) * 60 + Math.abs(e % 60 - d % 60);
+  return qcm(`${a} ${H(e)}. ${b} ${D(d)}. ${c}`, H(t), traps(H(t), shuf([H(e + d), H(naive), H(t + 60), H(t - 10)])),
+    `On retire la durée. On ne peut pas enlever ${d % 60} min à ${e % 60} min : on transforme 1 h en 60 min. ${H(e)} = ${Math.floor(e / 60) - 1} h ${e % 60 + 60} min ; ${Math.floor(e / 60) - 1} h ${e % 60 + 60} min − ${D(d)} = <b>${H(t)}</b>.`); }
+const CTX_E = [["Le match commence à", "et se termine à", "Combien de temps a-t-il duré ?"], ["Léa part de chez elle à", "et arrive chez sa grand-mère à", "Combien de temps a duré le trajet ?"],
+  ["La récréation commence à", "et se termine à", "Combien de temps dure-t-elle ?"], ["Le spectacle commence à", "et se termine à", "Combien de temps a-t-il duré ?"]];
+function gDuree(){ let s, d; do { s = R(8, 19) * 60 + R(5, 55); d = R(0, 3) * 60 + R(10, 58); } while ((s + d) % 60 >= s % 60 || s + d >= 23 * 60 || d < 15);
+  const [a, b, c] = pick(CTX_E), e = s + d, naive = (Math.floor(e / 60) - Math.floor(s / 60)) * 60 + Math.abs(e % 60 - s % 60), r1 = 60 - s % 60, hp = Math.floor(e / 60) - Math.floor(s / 60) - 1;
+  return qcm(`${a} ${H(s)} ${b} ${H(e)}. ${c}`, D(d), traps(D(d), shuf([D(naive), D(d + 60), D(Math.max(5, d - 60)), D(d + 10)])),
+    `On compte par étapes : de ${H(s)} à ${H(s + r1)}, ${r1} min${hp > 0 ? ` ; de ${H(s + r1)} à ${H(s + r1 + hp * 60)}, ${hp} h` : ""} ; de ${H(e - e % 60)} à ${H(e)}, ${e % 60} min. En tout : <b>${D(d)}</b>.`); }
+
+/* ---- le détective : trouver l'erreur ---- */
+const DET = [
+  () => qcm("Léo a écrit : « 1 h 30 min = 1,30 h ». Quelle est son erreur ?", "1 h 30 min = 1,5 h, car 30 min, c'est une demi-heure.", ["Il fallait écrire 1,3 h.", "Il n'y a pas d'erreur.", "Il fallait écrire 130 min."],
+    "Une heure n'a pas 100 minutes mais 60 : 30 min est la moitié d'une heure, donc 1 h 30 min = 1,5 h."),
+  () => qcm("Inès a calculé : « 14 h 48 + 2 h 37 min = 16 h 85 ». Quelle est son erreur ?", "85 min, c'est plus d'une heure : le résultat est 17 h 25.", ["Il fallait trouver 16 h 25.", "Il fallait trouver 12 h 11.", "Il n'y a pas d'erreur."],
+    "85 min = 60 min + 25 min = 1 h 25 min. Donc 16 h 85 = 17 h 25."),
+  () => qcm("Tom a écrit : « Le film a commencé à 20 h 50 et s'est terminé à 22 h 10 : il a duré 2 h 40 min. » Quelle est son erreur ?", "Il a soustrait les minutes à l'envers : le film a duré 1 h 20 min.", ["Il fallait trouver 2 h 20 min.", "Il fallait trouver 42 h 60 min.", "Il n'y a pas d'erreur."],
+    "De 20 h 50 à 21 h : 10 min ; de 21 h à 22 h : 1 h ; de 22 h à 22 h 10 : 10 min. Total : 1 h 20 min."),
+  () => qcm("Sami a écrit : « 0,25 h = 25 min ». Quelle est son erreur ?", "0,25 h, c'est un quart d'heure : 15 min.", ["0,25 h = 2 h 5 min.", "0,25 h = 250 min.", "Il n'y a pas d'erreur."],
+    "0,25 h = 0,25 × 60 min = 15 min (un quart d'heure)."),
+  () => qcm("Emma a écrit : « 3 h 15 min = 315 min ». Quelle est son erreur ?", "1 h = 60 min, pas 100 min : 3 h 15 min = 195 min.", ["Il fallait écrire 3 150 min.", "Il fallait écrire 45 min.", "Il n'y a pas d'erreur."],
+    "3 h = 3 × 60 = 180 min, et 180 + 15 = 195 min."),
+];
+const gDetective = () => pick(DET)();
+
+/* ---- tableau d'horaires ---- */
+const GARES = [["Nantes", "Clisson", "Cholet"], ["La Roche-sur-Yon", "Challans", "Saint-Gilles"], ["Les Sables-d'Olonne", "La Roche-sur-Yon", "Nantes"]];
+function horaires(){ const G = pick(GARES), T = [];
+  let dep = R(6, 8) * 60 + R(0, 11) * 5;
+  for (const nom of ["Train A", "Train B", "Train C"]) { const d1 = R(18, 45), d2 = R(15, 40); T.push({ nom, h: [dep, dep + d1, dep + d1 + d2] }); dep += R(1, 3) * 60 + R(0, 11) * 5; }
+  const fig = `<table class="tt"><tr><th>Gare</th>${T.map(t => `<th>${t.nom}</th>`).join("")}</tr>${G.map((g, k) => `<tr><th>${g}</th>${T.map(t => `<td>${H(t.h[k])}</td>`).join("")}</tr>`).join("")}</table>`;
+  return { G, T, fig }; }
+function gTableau(){ const X = horaires(), { G, T, fig } = X, q = pick(["duree", "duree", "avant", "retard", "rapide"]);
+  if (q === "duree") { const t = pick(T), d = t.h[2] - t.h[0], tn = t.nom.replace("Train", "train");
+    return qcm(`Combien de temps dure le trajet ${G[0]} → ${G[2]} avec le ${tn} ?`, D(d), traps(D(d), shuf([D(t.h[1] - t.h[0]), D(t.h[2] - t.h[1]), D(d + 10), D(d + 60)])),
+      `Le ${tn} part de ${G[0]} à ${H(t.h[0])} et arrive à ${G[2]} à ${H(t.h[2])} : ${D(d)}. On lit le tableau en colonne.`, { fig }); }
+  if (q === "avant") { const lim = T[1].h[2] + R(5, 20), ok = T.filter(t => t.h[2] <= lim).map(t => t.nom.slice(-1));
+    const rep = ok.length === 1 ? `Seulement le train ${ok[0]}` : `Les trains ${ok.join(" et ")}`;
+    return qcm(`Je dois être à ${G[2]} avant ${H(lim)}. Quels trains puis-je prendre ?`, rep, traps(rep, shuf(["Seulement le train A", "Les trains A et B", "Les trains A, B et C", "Seulement le train C"])),
+      `On regarde la dernière ligne : ${T.map(t => `train ${t.nom.slice(-1)} à ${H(t.h[2])}`).join(", ")}.`, { fig }); }
+  if (q === "retard") { const t = pick(T), r = R(8, 25), e = t.h[2] + r, tn = t.nom.replace("Train", "train");
+    return qcm(`Le ${tn} arrive à ${G[2]} avec ${r} min de retard. À quelle heure arrive-t-il ?`, H(e), traps(H(e), shuf([H(t.h[2] - r), H(t.h[2]), H(e + 60), H(t.h[1] + r)])),
+      `Prévu à ${H(t.h[2])}, avec ${r} min de retard : ${H(t.h[2])} + ${r} min = ${H(e)}.`, { fig }); }
+  const ds = T.map(t => t.h[2] - t.h[0]); if (new Set(ds).size < 3) return gTableau();
+  const k = ds.indexOf(Math.min(...ds));
+  return qcm(`Quel est le train le plus rapide entre ${G[0]} et ${G[2]} ?`, `Le ${T[k].nom.replace("Train", "train")}`, T.filter((_, j) => j !== k).map(t => `Le ${t.nom.replace("Train", "train")}`),
+    `Durées : ${T.map((t, j) => `${t.nom.replace("Train", "train")} : ${D(ds[j])}`).join(" ; ")}. Le plus rapide met le moins de temps.`, { fig }); }
+
+/* ================= stands ================= */
+const STANDS = [
+  { id: "tir", nom: "Le tir à la frise", ic: "🎯", c: "#e0433a", desc: "Lis l'heure sur une frise, place un horaire, mesure une durée." },
+  { id: "chamb", nom: "Le chamboule-tout des durées", ic: "🥫", c: "#ffc93c", desc: "Fais tomber les boîtes qui indiquent la même durée." },
+  { id: "kart", nom: "La course de karts", ic: "🏎️", c: "#14a39a", desc: "Range les durées dans le bon ordre." },
+  { id: "peche", nom: "La pêche aux horaires", ic: "🦆", c: "#2f6fd6", desc: "Heure d'arrivée, heure de départ, durée écoulée : pêche le bon canard !" },
+  { id: "train", nom: "Le petit train des horaires", ic: "🚂", c: "#7d4cc9", desc: "Lis un tableau d'horaires et trouve les erreurs du détective." },
+  { id: "huit", nom: "Le grand huit final", ic: "🎢", c: "#1d2340", desc: "10 questions mélangées sur tout le chapitre.", boss: true },
+];
+const MAX = { tir: 6, chamb: 6, kart: 6, peche: 6, train: 6, huit: 10 };
+function medaille(id, n){ const m = MAX[id]; if (n >= m) return "or"; if (n >= Math.ceil(m * .7)) return "argent"; if (n >= Math.ceil(m * .4)) return "bronze"; return ""; }
+const MNOM = { or: "Médaille d'or", argent: "Médaille d'argent", bronze: "Médaille de bronze" };
+const MIC = { or: "🥇", argent: "🥈", bronze: "🥉", "": "🎟️" };
+const TICKET = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h26v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z" fill="#ff7a59" stroke="#1d2340" stroke-width="2"/><path d="M12 9v14" stroke="#1d2340" stroke-width="2" stroke-dasharray="2 2"/></svg>`;
+const total = () => STANDS.reduce((s, S) => s + (SAVE[S.id] || 0), 0);
+const app = $("#app");
+
+function accueil(){
+  app.innerHTML = `<div class="top"><div><h1>Le parc du temps</h1><p class="sub">Chapitre 7 · Les durées — conversions, horaires, frises et tableaux d'horaires</p></div>
+    <span class="tk" title="Tickets gagnés (meilleur score de chaque stand)">${TICKET}${total()} / ${Object.values(MAX).reduce((a, b) => a + b, 0)} tickets</span></div>
+    <div class="grid">${STANDS.map(S => { const n = SAVE[S.id], md = n != null ? medaille(S.id, n) : null;
+      return `<button class="stand${S.boss ? " boss" : ""}" data-id="${S.id}" style="--c:${S.c}"><div class="roof"></div>
+      ${n != null ? `<span class="md ${md}">${md ? MIC[md] + " " : ""}${n} / ${MAX[S.id]}</span>` : ""}
+      <div class="in"><div class="ic" aria-hidden="true">${S.ic}</div><div><h3>${S.nom}</h3><p>${S.desc}</p></div></div></button>`; }).join("")}</div>
+    <p class="legend">Gagne des tickets à chaque stand. Tu peux rejouer autant que tu veux : seul ton meilleur score est gardé, sur cet ordinateur. Un brouillon et une frise t'aideront !</p>`;
+  app.querySelectorAll(".stand").forEach(b => b.onclick = () => lancer(b.dataset.id));
+  window.scrollTo(0, 0);
+}
+
+/* ---- déroulé générique d'un stand ---- */
+let JEU = null;
+function lancer(id){
+  const S = STANDS.find(s => s.id === id);
+  JEU = { S, i: 0, n: MAX[id], res: [], gen: GEN[id] };
+  etape();
+}
+function entete(){ const J = JEU; return `<div class="bar"><button class="back" id="bk">← Le parc</button>
+  <div class="dots" aria-label="Progression">${Array.from({ length: J.n }, (_, i) => `<i class="${J.res[i] === true ? "ok" : J.res[i] === false ? "ko" : i === J.i ? "cur" : ""}"></i>`).join("")}</div>
+  <span class="tk">${TICKET}${J.res.filter(x => x).length}</span></div><h2 style="margin-top:10px">${J.S.ic} ${J.S.nom}</h2>`; }
+function etape(){
+  const J = JEU; if (J.i >= J.n) return fin();
+  J.gen(J.i);
+}
+function cadre(inner){ app.innerHTML = `<div class="panel">${entete()}${inner}<div id="fb"></div></div>`; $("#bk").onclick = accueil; window.scrollTo(0, 0); }
+function verdict(ok, expl, bonneRep){
+  JEU.res[JEU.i] = ok;
+  const d = JEU.S.id === "huit" ? coasterMaj() : null;
+  $("#fb").innerHTML = `<div class="fb ${ok ? "ok" : "ko"}" role="status"><b class="t">${ok ? pick(["Bravo !", "Excellent !", "Bien joué !", "Exact !"]) + " +1 ticket" : "Pas tout à fait…"}</b>
+    ${!ok && bonneRep ? `<div>La bonne réponse : <b>${bonneRep}</b></div>` : ""}<div>${expl}</div>
+    <div class="nx"><button class="btn go" id="nx">${JEU.i + 1 >= JEU.n ? "Voir mon score" : "Suivant →"}</button></div></div>`;
+  $(".dots").innerHTML = Array.from({ length: JEU.n }, (_, i) => `<i class="${JEU.res[i] === true ? "ok" : JEU.res[i] === false ? "ko" : ""}"></i>`).join("");
+  $(".bar .tk").innerHTML = TICKET + JEU.res.filter(x => x).length;
+  const nx = $("#nx"); nx.onclick = () => { JEU.i++; etape(); }; nx.focus({ preventScroll: true }); nx.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function jouerQCM(Q, avant = ""){
+  cadre(`${avant}<p class="q">${Q.q}</p>${Q.fig || ""}<div class="ch">${Q.choix.map((c, i) => `<button data-i="${i}">${c.h}</button>`).join("")}</div>`);
+  const bs = app.querySelectorAll(".ch button");
+  bs.forEach(b => b.onclick = () => { const c = Q.choix[+b.dataset.i]; bs.forEach(x => { x.disabled = true; if (Q.choix[+x.dataset.i].ok) x.classList.add("good"); }); if (!c.ok) b.classList.add("bad");
+    verdict(c.ok, Q.expl, Q.choix.find(x => x.ok).h); });
+}
+
+/* ---- stand 1 : tir à la frise ---- */
+function standTir(i){
+  const t = ["placer", "lire", "valeur", "placer", "duree", "placer"][i];
+  if (t === "lire") return jouerQCM(gLire());
+  if (t === "valeur") return jouerQCM(gValeur());
+  if (t === "duree") return jouerQCM(gFriseDuree());
+  const A = friseConf(); let j; do { j = R(1, A.n - 1); } while (j % A.lab === 0);
+  const v = A.start + j * A.step;
+  cadre(`<p class="q">Vise juste ! Clique sur la graduation qui correspond à <b>${H(v)}</b>.</p><div id="ax">${axeSVG(A, { aim: true })}</div><p class="small">Astuce : commence par trouver combien de minutes vaut une graduation.</p>`);
+  const svg = $("#ax svg"); let fini = false;
+  svg.addEventListener("click", ev => { if (fini) return; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const k = Math.round((p.x - 40) / ((860 - 40) / A.n)); if (k < 0 || k > A.n) return; fini = true;
+    const ok = k === j, marks = [{ i: j, c: "#1f9d55", t: ok ? "🎯" : H(v) }]; if (!ok) marks.push({ i: k, c: "#d23b3b", t: H(A.start + k * A.step) });
+    $("#ax").innerHTML = axeSVG(A, { marks });
+    const base = A.start + (j - j % A.lab) * A.step;
+    verdict(ok, `Une graduation vaut ${A.step} min. ${H(v)}, c'est ${v - base} min après ${H(base)}, soit ${j % A.lab} graduation${j % A.lab > 1 ? "s" : ""}.`); });
+}
+/* ---- stand 2 : chamboule-tout (même durée, autre écriture) ---- */
+const PAIRES = [
+  () => { const m = R(1, 3) * 60 + R(1, 11) * 5; return [m * 60, D(m), MIN(m)]; },
+  () => { const m = R(1, 3) * 60 + R(1, 11) * 5; return [m * 60, D(m), MIN(m)]; },
+  () => { const k = R(2, 9); return [k * 60, `${k}${NB}min`, `${ent(k * 60)}${NB}s`]; },
+  () => pick([[1800, "une demi-heure", MIN(30)], [900, "un quart d'heure", MIN(15)], [2700, "trois quarts d'heure", MIN(45)]]),
+  () => pick([[5400, `1,5${NB}h`, D(90)], [9000, `2,5${NB}h`, D(150)], [4500, `1,25${NB}h`, D(75)], [360, `0,1${NB}h`, MIN(6)]]),
+  () => { const h = R(2, 5); return [h * 3600, `${h}${NB}h`, MIN(h * 60)]; },
+];
+function standChamb(){
+  let G; do { G = shuf(PAIRES).map(f => f()); } while (new Set(G.map(g => g[0])).size < 6);
+  G = G.map(([k, a, b]) => ({ k, a, b }));
+  let sel = null, err = 0, done = 0;
+  cadre(`<p class="q">Chaque boîte de gauche a sa jumelle à droite : même durée, autre écriture. Clique sur deux jumelles pour les faire tomber !</p>
+    <p class="lives" id="lv"></p><div class="pairs"><div class="col" id="cg"></div><div class="col" id="cd"></div></div>`);
+  $("#cg").innerHTML = shuf(G).map(g => `<button class="can" data-k="${g.k}" data-c="g">${g.a}</button>`).join("");
+  $("#cd").innerHTML = shuf(G).map(g => `<button class="can" data-k="${g.k}" data-c="d">${g.b}</button>`).join("");
+  const maj = () => { $("#lv").textContent = `Boîtes tombées : ${done} / 6 · Erreurs : ${err}`; }; maj();
+  app.querySelectorAll(".can").forEach(b => b.onclick = () => { if (b.classList.contains("done")) return;
+    if (!sel || sel.dataset.c === b.dataset.c) { if (sel) sel.classList.remove("sel"); sel = b; b.classList.add("sel"); return; }
+    if (sel.dataset.k === b.dataset.k) { sel.classList.remove("sel"); sel.classList.add("done"); b.classList.add("done"); sel.disabled = b.disabled = true; done++; sel = null; maj();
+      if (done === 6) finChamb(err); }
+    else { err++; const s = sel; [s, b].forEach(x => { x.classList.remove("sel", "shake"); void x.offsetWidth; x.classList.add("shake"); }); sel = null; maj(); } });
+  function finChamb(e){ const n = Math.max(0, 6 - e); JEU.res = Array.from({ length: 6 }, (_, i) => i < n); JEU.i = 6;
+    $("#fb").innerHTML = `<div class="fb ${e ? "ko" : "ok"}"><b class="t">Tout est tombé ! ${n} ticket${n > 1 ? "s" : ""}</b><div>${e ? `${e} erreur${e > 1 ? "s" : ""} : chaque erreur coûte un ticket.` : "Aucune erreur, chapeau !"}</div>
+      <div class="small" style="margin-top:6px">${G.map(g => `${g.a} = ${g.b}`).join(" &nbsp;·&nbsp; ")}</div><div class="small">Rappel : 1 h = 60 min et 1 min = 60 s.</div><div class="nx"><button class="btn go" id="nx">Voir mon score</button></div></div>`;
+    $(".dots").innerHTML = JEU.res.map(x => `<i class="${x ? "ok" : "ko"}"></i>`).join(""); $(".bar .tk").innerHTML = TICKET + n;
+    $("#nx").onclick = fin; }
+}
+/* ---- stand 3 : karts (ranger des durées) ---- */
+function ecrit(m){ const o = [D(m), MIN(m)]; if ((m * 10) % 60 === 0 && m % 60) o.push(`${String(m / 60).replace(".", ",")}${NB}h`); if (m <= 40) o.push(`${ent(m * 60)}${NB}s`); return pick(o); }
+function standKart(i){
+  const croiss = i % 2 === 0, base = pick([[15, 20, 25, 30, 36, 40, 45, 50], [60, 66, 70, 75, 80, 90, 100, 105, 110, 120], [90, 100, 110, 120, 130, 135, 140, 150, 160]]);
+  const ks = shuf(base).slice(0, 4), ecr = ks.map(ecrit);
+  const ordre = ks.map((k, j) => j).sort((p, q) => croiss ? ks[p] - ks[q] : ks[q] - ks[p]);
+  const CARS = ["🏎️", "🚙", "🚗", "🛻"];
+  cadre(`<p class="q">Clique sur les karts dans l'ordre <b>${croiss ? "croissant (de la plus courte à la plus longue durée)" : "décroissant (de la plus longue à la plus courte durée)"}</b>.</p>
+    <div class="podium" id="pod"><span class="small">Arrivée :</span></div><div class="track">${ks.map((k, j) => `<button class="kart" data-j="${j}"><span class="car" aria-hidden="true">${CARS[j]}</span>${ecr[j]}</button>`).join("")}</div>`);
+  let pos = 0, fini = false;
+  app.querySelectorAll(".kart").forEach(b => b.onclick = () => { if (fini || b.classList.contains("placed")) return; const j = +b.dataset.j, ok = j === ordre[pos];
+    $("#pod").insertAdjacentHTML("beforeend", `${pos ? `<span class="sign">${croiss ? "&lt;" : "&gt;"}</span>` : ""}<span class="p${ok ? "" : " bad"}">${ecr[j]}</span>`);
+    b.classList.add("placed"); pos++;
+    const conv = `Pour comparer, on convertit tout en minutes : ${ks.map((k, j2) => `${ecr[j2]} = ${MIN(k)}`).join(" ; ")}.`;
+    if (!ok) { fini = true; return verdict(false, conv, ordre.map(o => ecr[o]).join(croiss ? " &lt; " : " &gt; ")); }
+    if (pos === 4) { fini = true; verdict(true, conv); } });
+}
+/* ---- stand 4 : pêche aux horaires ---- */
+const DUCK = `<svg viewBox="0 0 150 96" aria-hidden="true"><path class="body" d="M8 52 Q10 92 75 92 Q140 92 142 52 Q120 62 96 54 L96 40 Q112 34 108 18 Q104 2 86 4 Q66 8 70 30 L70 54 Q40 62 8 52 Z" fill="#ffd84d" stroke="#1d2340" stroke-width="3"/><path d="M106 16 L126 20 L106 26 Z" fill="#ff8a3d" stroke="#1d2340" stroke-width="2"/><circle cx="92" cy="15" r="3.5" fill="#1d2340"/><rect x="16" y="56" width="118" height="30" rx="10" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg>`;
+let rafId = 0;
+function standPeche(i){
+  const Q = [gArrivee, gDepart, gDuree, gArrivee, gDuree, gDepart][i]();
+  cadre(`<p class="q">${Q.q}</p><div class="pond" id="pond"><div class="wave" style="top:96px"></div><div class="wave" style="top:206px"></div><div class="wave" style="top:316px"></div></div><p class="small">Fais une frise sur ton brouillon, puis clique sur le bon canard.</p>`);
+  const pond = $("#pond"), W = () => pond.clientWidth, DW = 150, rows = [10, 120, 230];
+  const ducks = Q.choix.map((c, j) => { const b = document.createElement("button"); b.className = "duck"; b.innerHTML = DUCK + `<span class="lab">${c.h}</span>`; b.setAttribute("aria-label", c.h.replace(/<[^>]+>/g, ""));
+    pond.appendChild(b); const row = j % 3; return { b, c, y: rows[row], x: (j * (W() + DW) / Q.choix.length) % (W() + DW) - DW, v: [0.6, -0.5, 0.7][row] }; });
+  let fini = false;
+  cancelAnimationFrame(rafId);
+  const tick = () => { if (fini || !document.body.contains(pond)) return; const L = W() + DW;
+    ducks.forEach(d => { d.x += d.v; if (d.x > W()) d.x -= L; if (d.x < -DW) d.x += L; d.b.style.transform = `translate(${d.x}px,${d.y}px)`; });
+    rafId = requestAnimationFrame(tick); };
+  ducks.forEach(d => { d.b.style.left = "0"; d.b.style.top = "0"; d.b.onclick = () => { if (fini) return; fini = true; ducks.forEach(e => { if (e.c.ok) e.b.classList.add("good"); }); if (!d.c.ok) d.b.classList.add("bad");
+    verdict(d.c.ok, Q.expl, Q.choix.find(x => x.ok).h); }; });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) ducks.forEach(d => d.v *= .6);
+  tick();
+}
+/* ---- stand 5 : petit train des horaires ---- */
+function standTrain(i){ const g = [gTableau, gTableau, gDetective, gTableau, gDetective, gTableau][i]; jouerQCM(g()); }
+/* ---- stand 6 : grand huit ---- */
+function coasterSVG(){ const J = JEU, n = J.n; let s = `<svg class="coaster" viewBox="0 0 900 140" role="img" aria-label="Grand huit"><path d="M20 120 C120 120 120 30 220 30 S320 120 420 110 S520 20 620 30 S760 120 880 60" fill="none" stroke="#1d2340" stroke-width="5"/>`;
+  for (let k = 0; k <= n; k++) { const x = 20 + k * 86; s += `<circle cx="${x}" cy="135" r="4" fill="${k <= J.res.length ? "#14a39a" : "#e6dcc6"}"/>`; }
+  const k = J.res.filter(x => x !== undefined).length, x = 20 + k * 86; s += `<text x="${x}" y="${k ? 80 : 110}" font-size="40" text-anchor="middle">🎢</text>`; return s + `</svg>`; }
+function coasterMaj(){ const c = $(".coaster"); if (c) c.outerHTML = coasterSVG(); }
+let POOL = [];
+function standHuit(i){ if (i === 0) POOL = shuf([gConv, gConv, gLire, gFriseDuree, gArrivee, gDepart, gDuree, gTableau, gDetective, gConv]);
+  jouerQCM(POOL[i](), coasterSVG()); }
+
+/* le stand « conversions » est mêlé au tir et au grand huit ; quelques conversions aussi au petit train */
+const GEN = { tir: standTir, chamb: standChamb, kart: standKart, peche: standPeche, train: standTrain, huit: standHuit };
+
+function fin(){
+  cancelAnimationFrame(rafId);
+  const J = JEU, n = J.res.filter(x => x).length, md = medaille(J.S.id, n), best = SAVE[J.S.id];
+  const rec = best == null || n > best; if (rec) { SAVE[J.S.id] = n; store(); }
+  app.innerHTML = `<div class="panel center"><div class="medal" aria-hidden="true">${MIC[md]}</div><h2>${J.S.nom}</h2>
+    <p style="font-size:26px;margin:4px 0"><b>${n} / ${J.n}</b> ticket${n > 1 ? "s" : ""}${md ? " · " + MNOM[md] : ""}</p>
+    <p class="sub">${rec && best != null ? "Nouveau record pour ce stand !" : best != null && !rec ? `Ton record reste ${best} / ${J.n}.` : ""}
+    ${n === J.n ? "Parfait, tu maîtrises ce stand !" : n >= J.n * .7 ? "Très bien ! Encore un tour pour viser l'or ?" : "Rejoue ce stand : les questions changent à chaque fois."}</p>
+    <div class="ch" style="justify-content:center"><button class="btn go" id="re">Rejouer</button><button class="btn" id="ho">Retour au parc</button></div></div>`;
+  $("#re").onclick = () => lancer(J.S.id); $("#ho").onclick = accueil;
+}
+
+/* pour les vérifications automatiques */
+window.FETE_TEST = { H, D, gLire, gValeur, gFriseDuree, gConv, CONV, gArrivee, gDepart, gDuree, gDetective, DET, gTableau, PAIRES, lancer, accueil };
+accueil();
+})();
+</script>
+<script>
+(function(){
+  var b=document.getElementById('laats-fs'), t=b.querySelector('span'), d=document, e=d.documentElement;
+  var on=function(){ return d.fullscreenElement||d.webkitFullscreenElement; };
+  var maj=function(){ t.textContent = on() ? 'Quitter le plein écran' : 'Plein écran'; };
+  b.addEventListener('click', function(){
+    if(on()){ (d.exitFullscreen||d.webkitExitFullscreen).call(d); }
+    else{ var r=e.requestFullscreen||e.webkitRequestFullscreen; if(r) r.call(e); }
+  });
+  d.addEventListener('fullscreenchange', maj); d.addEventListener('webkitfullscreenchange', maj);
+})();
+</script>
+</body>
+</html>
