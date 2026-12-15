@@ -537,6 +537,7 @@ BOOST["6e-5"] = {key:"6e-5", cls:"6e", ch:5, titre:"Le fil des décimaux"};
 BOOST["6e-6"] = {key:"6e-6", cls:"6e", ch:6, titre:"Triangula, l’archipel des cartographes", url:"boost/6e-6-triangula.html"};   /* jeu autonome (fichier à part) */
 BOOST["6e-56"] = {key:"6e-56", cls:"6e", ch:6.5, lab:"Chap. 5 et 6", sous:"Révisions avant l’évaluation : décimaux, médiatrice et triangles", titre:"La fête foraine des révisions", url:"boost/6e-56-fete-foraine.html"};   /* jeu autonome (fichier à part) */
 BOOST["6e-7"] = {key:"6e-7", cls:"6e", ch:7, titre:"Le parc du temps", url:"boost/6e-7-durees.html"};
+BOOST["6e-8"] = {key:"6e-8", cls:"6e", ch:8, titre:"L’arcade décimale", url:"boost/6e-8-arcade.html"};
 
 function page(k){
   const B=BOOST[k], C=CLASSES[B.cls]; document.documentElement.style.setProperty("--c", C.couleur);
