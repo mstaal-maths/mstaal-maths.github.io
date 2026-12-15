@@ -1300,7 +1300,7 @@ GAMES.tir = class extends Game {
   }
   newWave(){
     this.q = this.gen(); this.waveT = 0;
-    const v = 34 + Math.min(4, this.level - 1) * 12 + Math.min(8, this.combo) * 3;
+    const v = 22 + Math.min(3, this.level - 1) * 7 + Math.min(6, this.combo) * 1.5;   /* élèves en difficulté : descente lente (≈ 17 s au début) */
     const cols = shuf([0, 1, 2]);
     this.ast = this.q.opts.map((o, i) => ({v: o, ok: i === this.q.good, x: 230 + cols[i] * 410 + rf(-50, 50), y: -80 - rf(0, 60), vy: v * rf(.9, 1.1), ph: rf(0, 6), rot: rf(0, 6), vr: rf(-.6, .6), spr: ri(0, 2), dead: false, hitT: 0}));
   }
