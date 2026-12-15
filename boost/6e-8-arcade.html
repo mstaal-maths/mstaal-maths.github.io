@@ -295,7 +295,7 @@ const INFO = {
   caddie:  {nom: 'Le caddie', c: '#3ee0b0', c2: '#4fa8ff', notion: 'Additionner et soustraire des décimaux',
             regle: ['Attrape sur le tapis des produits dont le total fait exactement le budget.', 'Puis rends la monnaie au client.']},
   pose:    {nom: 'Pose et explose', c: '#b06bff', c2: '#ff4fd8', notion: 'Additions et soustractions posées',
-            regle: ['1. Aligne les virgules avec ← → puis valide.', '2. Tape le résultat avant que le bloc touche le sol.']},
+            regle: ['1. Aligne les virgules avec ← → puis valide.', '2. Écris le résultat case par case, de droite à gauche comme sur ton cahier, avant que le bloc touche le sol.']},
   tir:     {nom: 'Tir à l’ordre de grandeur', c: '#4fa8ff', c2: '#7cf7ff', notion: 'Ordre de grandeur · place de la virgule',
             regle: ['Un seul astéroïde porte le bon résultat. Trouve-le sans poser le calcul : arrondis !', 'Déplace le vaisseau à la souris (ou ← →) et tire en cliquant (ou Espace).']},
   morpion: {nom: 'Morpion des produits', c: '#ffb627', c2: '#ff7a18', notion: 'Multiplier des décimaux',
@@ -435,14 +435,14 @@ class Pad {
   }
   draw(x, y, w, onOK, o = {}){
     const g = 10, kw = (w - 2 * g) / 3, kh = o.kh || 58;
-    const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'];
+    const keys = o.keys || ['7', '8', '9', '4', '5', '6', '1', '2', '3', ',', '0', '⌫'];
     keys.forEach((k, i) => {
       const kx = x + (i % 3) * (kw + g), ky = y + Math.floor(i / 3) * (kh + g), hv = over(kx, ky, kw, kh), dn = hv && G.down;
       rr(kx, ky + 4, kw, kh, 14); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill();
       rr(kx, ky + (dn ? 3 : 0), kw, kh, 14); ctx.fillStyle = grad(ky, ky + kh, hv ? ['#4b4a8a', '#2c2a63'] : ['#38376f', '#1f1d4a']); ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.stroke();
       T(k, kx + kw / 2, ky + kh / 2 + (dn ? 3 : 0), {s: k === '⌫' ? 26 : 30, w: 600, c: k === '⌫' ? '#ff9db0' : '#fff'});
-      hit(kx, ky, kw, kh, () => this.key(k === '⌫' ? 'Backspace' : k));
+      hit(kx, ky, kw, kh, () => { const kk = k === '⌫' ? 'Backspace' : k; if(o.onKey) o.onKey(kk); else this.key(kk); });
     });
     const oy = y + 4 * (kh + g);
     button(x, oy, w, kh + 4, o.okLabel || 'Valider ✓', () => onOK(), {c: '#3ee0b0', c2: '#14a37f', tc: '#03291f', s: 26, r: 14});
@@ -1036,17 +1036,28 @@ GAMES.pose = class extends Game {
       layer(0, 260, 520, '#1d0c3d', .12); layer(0, 140, 380, '#12072a', .22); layer(0, 60, 200, '#0a0418', .3);
     });
   }
+  /* difficulté : monte avec les réussites de la manche (et avec le niveau du marathon)
+     0 : addition sans retenue, 1 chiffre avant la virgule          3,2 + 4,5
+     1 : addition sans retenue, pas le même nombre de décimales     3,25 + 4,4
+     2 : addition avec retenue                                       12,7 + 5,48
+     3 : soustraction sans retenue                                   8,75 − 3,4
+     4 : soustraction avec retenue (et des zéros à ajouter)          15,2 − 3,47
+     5 : additions et soustractions, jusqu'aux millièmes            143,57 − 9,431 */
+  diff(){ return Math.min(5, Math.floor(this.good / 2) + (Math.min(3, this.level) - 1) * 2); }
   gen(){
-    const L = Math.min(3, this.level) + (this.combo >= 6 ? 1 : 0);
+    const d = this.diff();
+    const mk = (i, k) => { let n = ri(10 ** (i - 1), 10 ** i - 1) * 10 ** k + (k ? ri(1, 10 ** k - 1) : 0); if(k && n % 10 === 0) n += 1; return [n, k]; };
+    const digs = (x, k) => String(x[0] * 10 ** (k - x[1])).split('').reverse().map(Number);
+    const carry = (x, y) => { const k = Math.max(x[1], y[1]), A = digs(x, k), B = digs(y, k); for(let i = 0; i < Math.max(A.length, B.length); i++) if((A[i] || 0) + (B[i] || 0) >= 10) return true; return false; };
+    const borrow = (x, y) => { const k = Math.max(x[1], y[1]), A = digs(x, k), B = digs(y, k); for(let i = 0; i < B.length; i++) if((A[i] || 0) < B[i]) return true; return false; };
     let a, b, op;
-    for(let t = 0; t < 100; t++){
-      op = L === 1 ? '+' : L === 2 ? pick(['+', '−', '−']) : pick(['+', '−']);
-      const ka = L >= 3 ? ri(1, 3) : ri(1, 2); let kb = ri(0, L >= 3 ? 3 : 2); if(kb === ka) kb = ka === 1 ? 2 : 1;
-      const ia = L === 1 ? ri(1, 2) : ri(1, 3), ib = ri(1, 2);
-      const mk = (i, k) => { let n = ri(10 ** (i - 1), 10 ** i - 1) * 10 ** k + (k ? ri(1, 10 ** k - 1) : 0); if(k && n % 10 === 0) n += 1; return [n, k]; };
-      a = mk(ia, ka); b = mk(ib, kb);
-      if(op === '−' && cmpD(a, b) <= 0) [a, b] = [b, a];
-      if(op === '−' && cmpD(a, b) <= 0) continue;
+    for(let t = 0; t < 400; t++){
+      if(d === 0){ op = '+'; a = mk(1, 1); b = mk(1, 1); if(carry(a, b)) continue; }
+      else if(d === 1){ op = '+'; const ka = ri(1, 2); a = mk(1, ka); b = mk(1, ka === 1 ? 2 : 1); if(carry(a, b)) continue; }
+      else if(d === 2){ op = '+'; const ka = ri(1, 2); a = mk(ri(1, 2), ka); b = mk(1, ka === 1 ? 2 : pick([0, 1])); if(!carry(a, b)) continue; }
+      else if(d === 3){ op = '−'; const ka = ri(1, 2); a = mk(ri(1, 2), ka); b = mk(1, ka === 2 ? pick([1, 2]) : 1); if(cmpD(a, b) <= 0 || borrow(a, b)) continue; }
+      else if(d === 4){ op = '−'; const ka = ri(1, 2); a = mk(2, ka); b = mk(1, ka === 1 ? 2 : pick([0, 1])); if(cmpD(a, b) <= 0 || !borrow(a, b)) continue; }
+      else { op = pick(['+', '−']); const ka = ri(1, 3); let kb = ri(0, 3); if(kb === ka) kb = ka === 1 ? 2 : 1; a = mk(ri(2, 3), ka); b = mk(ri(1, 2), kb); if(op === '−' && cmpD(a, b) <= 0) continue; }
       break;
     }
     const r = op === '+' ? addD(a, b) : subD(a, b);
@@ -1056,10 +1067,13 @@ GAMES.pose = class extends Game {
     const q = this.gen(); this.q = q;
     const int = d => String(Math.floor(Math.abs(d[0]) / 10 ** d[1])).length;
     q.ia = int(q.a); q.ib = int(q.b); q.ir = int(q.r);
-    q.maxD = Math.max(q.ka, q.kb, decs(q.r)); q.maxI = Math.max(q.ia, q.ib, q.ir);
+    q.maxD = Math.max(q.ka, q.kb, decs(q.r));
+    /* une case de plus à gauche pour les additions (la retenue finale éventuelle), pour ne pas donner d'indice */
+    q.maxI = Math.max(q.ia, q.ib) + (q.op === '+' ? 1 : 0); if(q.ir > q.maxI) q.maxI = q.ir;
     /* départ : alignés « à droite » (l'erreur classique), donc décalés de (ka − kb) colonnes */
     q.off = q.ka - q.kb; if(q.off === 0) q.off = pick([-1, 1]);
-    this.step = 'align'; this.pad.v = ''; this.by = 0; this.bh = 4 * 50 + 30; this.boomT = 0; this.wob = 0;
+    this.step = 'align'; this.pad.v = ''; this.by = 0; this.bh = 262; this.boomT = 0; this.wob = 0;
+    this.res = {}; this.cur = -q.maxD; this.carry = {};
     const T0 = Math.max(16, 34 - (Math.min(4, this.level) - 1) * 6 - Math.min(8, this.combo));
     this.vy = (this.floorY() - this.bh - PW.y - 10) / T0; this.fast = false;
   }
@@ -1072,7 +1086,7 @@ GAMES.pose = class extends Game {
   }
   check(){
     if(this.step !== 'calc' || this.state !== 'play') return;
-    const v = parseIn(this.pad.v); if(!v){ this.pad.err = .4; return; }
+    const v = this.resVal(); if(!v){ this.pad.err = .4; SFX.ko(); banner('Remplis toutes les cases du résultat, en commençant par la case de droite.', false, 2.6); return; }
     const q = this.q, cx = PW.x + PW.w / 2, cy = PW.y + this.by + this.bh / 2;
     if(same(v, q.r)){ const hb = Math.round(60 * (1 - this.by / (this.floorY() - PW.y))); this.right(cx, cy - 40, 150 + Math.max(0, hb)); this.step = 'boom'; this.boomT = 0;
       SFX.boom(); shake(14); flash('#ff4fd8', .25); ring(cx, cy, '#ff4fd8', 260, .6, 8); ring(cx, cy, '#7cf7ff', 180, .45, 5);
@@ -1080,12 +1094,29 @@ GAMES.pose = class extends Game {
       banner(`${fmt(q.a)} ${q.op} ${fmt(q.b)} = ${fmt(q.r)}`, true, 1.6);
     } else { this.fail(`${fmt(q.a)} ${q.op} ${fmt(q.b)} = ${fmt(q.r)}. ${q.op === '−' ? 'Pense à compléter avec des zéros : ' + fmtK(q.a, q.maxD) + ' − ' + fmtK(q.b, q.maxD) + '.' : 'Ajoute des zéros pour avoir le même nombre de chiffres après la virgule : ' + fmtK(q.a, q.maxD) + ' + ' + fmtK(q.b, q.maxD) + '.'}`); }
   }
+  /* le résultat s'écrit case par case, de droite à gauche, comme sur le cahier */
+  colKey(k){
+    if(this.step !== 'calc' || this.state !== 'play') return;
+    const q = this.q, lo = -q.maxD, hi = q.maxI - 1;
+    if(/^[0-9]$/.test(k)){ this.res[this.cur] = k; SFX.key(); if(this.cur < hi) this.cur++; }
+    else if(k === 'Backspace'){ if(this.res[this.cur] == null && this.cur > lo) this.cur--; delete this.res[this.cur]; SFX.key(); }
+    else if(k === 'C'){ this.res = {}; this.cur = lo; SFX.key(); }
+    else if(k === 'ArrowLeft'){ this.cur = Math.min(hi, this.cur + 1); SFX.click(); }
+    else if(k === 'ArrowRight'){ this.cur = Math.max(lo, this.cur - 1); SFX.click(); }
+  }
+  resVal(){
+    const q = this.q; let ip = '', fp = '';
+    for(let p = q.maxI - 1; p >= 0; p--){ const d = this.res[p]; if(d == null){ if(ip) return null; } else ip += d; }
+    for(let p = -1; p >= -q.maxD; p--){ const d = this.res[p]; if(d == null) return null; fp += d; }
+    return parseIn((ip || '0') + (fp ? ',' + fp : ''));
+  }
+  resTxt(){ const q = this.q; let s = ''; for(let p = q.maxI - 1; p >= -q.maxD; p--){ s += this.res[p] == null ? '' : this.res[p]; if(p === 0 && q.maxD) s += ','; } return s; }
   fail(msg){ this.wrong(msg, 4.6); this.step = 'fall'; this.fast = true; }
   onKey(k){
     if(this.state === 'intro' && (k === 'Enter' || k === ' ')) return this.play();
     if(this.state !== 'play') return;
     if(this.step === 'align'){ if(k === 'ArrowLeft') this.shift(-1); else if(k === 'ArrowRight') this.shift(1); else if(k === 'Enter' || k === ' ' || k === 'ArrowDown') this.lockAlign(); }
-    else if(this.step === 'calc'){ if(k === 'Enter') this.check(); else this.pad.key(k); }
+    else if(this.step === 'calc'){ if(k === 'Enter') this.check(); else this.colKey(k === 'c' || k === 'Delete' ? 'C' : k); }
   }
   idle(dt){ this.rain.forEach(r => { r[1] += r[2] * dt; r[0] -= r[2] * dt * .12; if(r[1] > H){ r[1] = -20; r[0] = Math.random() * W * 1.1; } }); }
   tick(dt){
@@ -1102,27 +1133,44 @@ GAMES.pose = class extends Game {
       this.newBlock();
     }
   }
-  drawRows(cx, y0, typed){
-    const q = this.q, cw = PW.cw, ux = cx + (q.maxD ? 0 : 0);  /* x de la colonne des unités */
-    const unitX = cx + ((q.maxI - q.maxD) / 2) * cw * 0 + 20;
+  drawRows(cx, y0){
+    const q = this.q, cw = PW.cw, unitX = cx + 20, X = p => p >= 0 ? unitX - p * cw : unitX + (-p) * cw;
+    const Y1 = y0 + 54, Y2 = y0 + 106, YL = y0 + 136, YR = y0 + 176;
     const place = (d, k, row, dx, col) => {
       const s = fmtK(d, k).replace('−', ''), [ip, fp = ''] = s.split(',');
-      for(let i = 0; i < ip.length; i++){ const p = ip.length - 1 - i; T(ip[i], unitX - p * cw + dx, row, {s: 36, w: 600, c: col, f: FT}); }
+      for(let i = 0; i < ip.length; i++){ const p = ip.length - 1 - i; T(ip[i], X(p) + dx, row, {s: 36, w: 600, c: col, f: FT}); }
       if(fp){ T(',', unitX + cw * .5 + dx, row + 10, {s: 34, w: 700, c: '#ffe066'});
-        for(let i = 0; i < fp.length; i++) T(fp[i], unitX + (i + 1) * cw + dx, row, {s: 36, w: 600, c: col, f: FT}); }
+        for(let i = 0; i < fp.length; i++) T(fp[i], X(-(i + 1)) + dx, row, {s: 36, w: 600, c: col, f: FT}); }
     };
-    place(q.a, q.ka, y0 + 30, 0, '#fff');
-    place(q.b, q.kb, y0 + 82, q.off * cw, '#fff');
-    const minX = unitX - (q.maxI) * cw - 10;
-    T(q.op, minX - 6, y0 + 82, {s: 36, w: 700, c: '#ff9df0'});
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(minX - 28, y0 + 112); ctx.lineTo(unitX + (q.maxD + .6) * cw, y0 + 112); ctx.stroke();
-    if(typed){ const v = typed, [ip, fp] = v.split(','), col = '#7dffcf';
-      for(let i = 0; i < ip.length; i++){ const p = ip.length - 1 - i; T(ip[i], unitX - p * cw, y0 + 146, {s: 36, w: 600, c: col}); }
-      if(fp != null){ T(',', unitX + cw * .5, y0 + 156, {s: 34, w: 700, c: '#ffe066'}); for(let i = 0; i < fp.length; i++) T(fp[i], unitX + (i + 1) * cw, y0 + 146, {s: 36, w: 600, c: col}); } }
-    else if(this.step === 'calc'){ const blink = Math.floor(this.t * 2) % 2; if(blink) T('?', unitX, y0 + 146, {s: 34, w: 700, c: 'rgba(125,255,207,.6)'}); }
+    const calc = this.step === 'calc' || this.step === 'fall', live = this.state === 'play' && this.step === 'calc';
+    /* cases de retenue (au-dessus de chaque colonne sauf la dernière à droite) */
+    if(calc) for(let p = q.maxI - 1; p > -q.maxD; p--){
+      const x = X(p), y = y0 + 18, on = this.carry[p], hv = live && over(x - 12, y - 12, 24, 24);
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fillStyle = on ? 'rgba(255,79,216,.35)' : hv ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.06)'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = on ? '#ff9df0' : 'rgba(255,255,255,.3)'; ctx.stroke();
+      if(on) T('1', x, y + 1, {s: 16, w: 800, c: '#ff9df0'});
+      if(live) hit(x - 14, y - 14, 28, 28, () => { this.carry[p] = !this.carry[p]; SFX.click(); });
+    }
+    place(q.a, q.ka, Y1, 0, '#fff');
+    place(q.b, q.kb, Y2, q.off * cw, '#fff');
+    const minX = X(q.maxI) - 10;
+    T(q.op, minX - 6, Y2, {s: 36, w: 700, c: '#ff9df0'});
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(minX - 28, YL); ctx.lineTo(X(-q.maxD) + cw * .6, YL); ctx.stroke();
+    /* cases du résultat */
+    if(calc){
+      for(let p = q.maxI - 1; p >= -q.maxD; p--){
+        const x = X(p), cur = p === this.cur && this.step === 'calc', d = this.res[p], hv = live && over(x - 17, YR - 22, 34, 44);
+        rr(x - 16, YR - 22, 32, 44, 8); ctx.fillStyle = cur ? 'rgba(255,224,102,.22)' : 'rgba(0,0,0,.25)'; ctx.fill();
+        ctx.lineWidth = cur ? 3 : 1.5; ctx.strokeStyle = cur ? (Math.floor(this.t * 3) % 2 ? '#ffe066' : '#ffb627') : hv ? '#fff' : 'rgba(125,255,207,.45)'; ctx.stroke();
+        if(d != null) T(d, x, YR + 1, {s: 34, w: 600, c: '#7dffcf'});
+        if(live) hit(x - 17, YR - 22, 34, 44, () => { this.cur = p; SFX.click(); });
+      }
+      if(q.maxD) T(',', unitX + cw * .5, YR + 12, {s: 34, w: 700, c: '#ffe066'});
+      if(this.step === 'calc'){ const ax = X(this.cur); T('▲', ax, YR + 36, {s: 14, w: 700, c: '#ffe066'}); }
+    }
     /* repère des virgules pendant l'alignement */
     if(this.step === 'align'){ const ok = q.off === 0; ctx.save(); ctx.setLineDash([5, 6]); ctx.strokeStyle = ok ? '#3ee0b0' : 'rgba(255,224,102,.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(unitX + cw * .5, y0 + 8); ctx.lineTo(unitX + cw * .5, y0 + 50); ctx.moveTo(unitX + cw * .5 + q.off * cw, y0 + 60); ctx.lineTo(unitX + cw * .5 + q.off * cw, y0 + 104); ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); ctx.moveTo(unitX + cw * .5, Y1 - 22); ctx.lineTo(unitX + cw * .5, Y1 + 20); ctx.moveTo(unitX + cw * .5 + q.off * cw, Y2 - 22); ctx.lineTo(unitX + cw * .5 + q.off * cw, Y2 + 20); ctx.stroke(); ctx.restore(); }
   }
   drawScene(){
     ctx.drawImage(this.city, 0, 0);
@@ -1144,7 +1192,7 @@ GAMES.pose = class extends Game {
       rr(bx, by, bw, this.bh, 18); ctx.fillStyle = this.step === 'fall' ? 'rgba(120,30,60,.85)' : 'rgba(60,30,120,.82)'; ctx.fill();
       ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = this.step === 'calc' ? '#7cf7ff' : this.step === 'fall' ? '#ff5c7a' : '#ff4fd8'; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18; ctx.stroke(); ctx.restore();
       rr(bx + 8, by + 6, bw - 16, 22, 10); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
-      this.drawRows(bx + bw / 2 + 30, by + 10, this.step === 'calc' || this.step === 'fall' ? this.pad.v : '');
+      this.drawRows(bx + bw / 2 + 30, by + 4);
     }
     ctx.restore();
     /* panneau de gauche : les étapes */
@@ -1161,14 +1209,16 @@ GAMES.pose = class extends Game {
     } else T(s2 ? '✓ fait' : '', 66, 222, {s: 20, w: 700, a: 'left', c: '#3ee0b0'});
     T('ÉTAPE 2', 66, s1 ? 476 : 280, {s: 16, w: 800, a: 'left', c: s2 ? '#7cf7ff' : 'rgba(255,255,255,.45)', ls: 3});
     T('Calcule le résultat', 66, s1 ? 506 : 310, {s: 24, w: 700, a: 'left', c: s2 ? '#fff' : 'rgba(255,255,255,.45)'});
-    if(!s1){ const lines = ['Commence par la droite,', 'n’oublie pas les retenues,', 'et place la virgule du', 'résultat sous les autres.'];
-      lines.forEach((l, i) => T(l, 66, 352 + i * 30, {s: 19, w: 500, a: 'left', c: 'rgba(255,255,255,.78)'})); }
+    if(!s1){ const lines = ['Écris le résultat chiffre', 'par chiffre, en partant', 'de la case de droite.', '', 'Une retenue ? Clique sur', 'le petit rond au-dessus', 'de la colonne.'];
+      lines.forEach((l, i) => T(l, 66, 352 + i * 28, {s: 19, w: 500, a: 'left', c: 'rgba(255,255,255,.8)'})); }
     T('Gravats : ' + this.rubble.length + ' / 5', 66, 650, {s: 18, w: 600, a: 'left', c: this.rubble.length >= 3 ? '#ff9db0' : 'rgba(255,255,255,.75)'});
     /* pavé à droite */
     glass(910, 120, 330, 560, {glow: 'rgba(124,247,255,.5)'});
-    this.pad.screen(930, 140, 290, 72, {s: 38});
-    if(s2 && live) this.pad.draw(930, 228, 290, () => this.check(), {kh: 72});
-    else { ctx.save(); ctx.globalAlpha = .35; this.pad.draw(930, 228, 290, () => {}, {kh: 72}); ctx.restore(); G.hits = G.hits.filter(h => h.x < 910); }
+    rr(930, 140, 290, 72, 14); ctx.fillStyle = this.pad.err > 0 ? '#3a0d1c' : '#05140f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = this.pad.err > 0 ? '#ff5c7a' : '#3ee0b0'; ctx.stroke(); this.pad.err = Math.max(0, this.pad.err - 1 / 60);
+    if(s2){ const r = this.resTxt(); if(r && r !== ',') T(r, 1204, 178, {s: 38, w: 600, a: 'right', c: '#7dffcf', glow: '#3ee0b0', gb: 10}); else T('← de droite à gauche', 1075, 178, {s: 20, w: 600, c: '#7dffcf'}); }
+    const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'];
+    if(s2 && live) this.pad.draw(930, 228, 290, () => this.check(), {kh: 72, keys: KEYS, onKey: k => this.colKey(k)});
+    else { ctx.save(); ctx.globalAlpha = .35; this.pad.draw(930, 228, 290, () => {}, {kh: 72, keys: KEYS}); ctx.restore(); G.hits = G.hits.filter(h => h.x < 910); }
   }
 };
 /* =====================================================================
