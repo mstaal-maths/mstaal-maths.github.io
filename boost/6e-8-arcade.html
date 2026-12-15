@@ -291,37 +291,58 @@ const ORDER = ['train', 'caddie', 'pose', 'tir', 'morpion', 'p4'];
 const GAMES = {};
 const INFO = {
   train:   {nom: 'Virgule Express', c: '#ff8a3d', c2: '#ffcf4d', notion: '× 10, × 100, × 1 000 · × 0,1, × 0,01, × 0,001',
+            lv: ['× 10, × 100, × 1 000', 'avec des zéros à ajouter', '× 0,1, × 0,01, × 0,001', 'tout mélangé'],
             regle: ['Le train arrive avec un nombre et une opération.', 'Choisis la bonne gare avant l’aiguillage : clique sur un panneau ou utilise les flèches ↑ ↓.']},
   caddie:  {nom: 'Le caddie', c: '#3ee0b0', c2: '#4fa8ff', notion: 'Additionner et soustraire des décimaux',
-            regle: ['Attrape sur le tapis des produits dont le total fait exactement le budget.', 'Puis rends la monnaie au client.']},
+            lv: ['2 articles, prix ronds', '2 articles, centimes', '3 articles', '3 articles, gros budget'],
+            regle: ['Attrape sur le tapis des produits dont le total fait exactement le budget.', 'Puis rends la monnaie au client avec les pièces et les billets de la caisse.']},
   pose:    {nom: 'Pose et explose', c: '#b06bff', c2: '#ff4fd8', notion: 'Additions et soustractions posées',
+            lv: ['addition sans retenue', 'addition, décimales différentes', 'addition avec retenue', 'soustraction sans retenue', 'soustraction avec retenue', 'tout mélangé'],
             regle: ['1. Aligne les virgules avec ← → puis valide.', '2. Écris le résultat case par case, de droite à gauche comme sur ton cahier, avant que le bloc touche le sol.']},
   tir:     {nom: 'Tir à l’ordre de grandeur', c: '#4fa8ff', c2: '#7cf7ff', notion: 'Ordre de grandeur · place de la virgule',
+            lv: ['additions', 'décimal × entier', 'décimal × décimal', 'grands nombres'],
             regle: ['Un seul astéroïde porte le bon résultat. Trouve-le sans poser le calcul : arrondis !', 'Déplace le vaisseau à la souris (ou ← →) et tire en cliquant (ou Espace).']},
   morpion: {nom: 'Morpion des produits', c: '#ffb627', c2: '#ff7a18', notion: 'Multiplier des décimaux',
+            lv: ['× 10, × 100, × 1 000', '× 10, × 0,1, × 0,01', 'décimal × entier', 'décimal × décimal'],
             regle: ['Choisis deux facteurs, calcule leur produit, puis clique sur la case qui porte ce produit.', 'Aligne 3 jetons avant le robot BIP !']},
-  p4:      {nom: 'Puissance 4 des produits', c: '#ff4f81', c2: '#ffb627', notion: 'Multiplier des décimaux · stratégie',
-            regle: ['À chaque tour, déplace UN seul trombone sous un facteur, puis clique sur la case du produit.', 'Aligne 4 jetons… et ne laisse pas de bon produit au robot !']}
+  p4:      {nom: 'Puissance 4 du calcul', c: '#ff4f81', c2: '#ffb627', notion: 'Multiplier des décimaux',
+            lv: ['× 10, × 100… et × 0,1…', 'décimal × entier', 'décimal × décimal'],
+            regle: ['Choisis une colonne : ton jeton tombe dans la case libre la plus basse.', 'Calcule « nombre de la ligne × nombre de la colonne ». Juste : le jeton est posé. Faux : il n’est pas posé !']}
 };
 const RUN = {idx: 0, level: 1, marathon: false};
-const INTRO_T = 6.5, END_T = 9;
+const INTRO_T = 6.5, QUICK_T = 3.4, END_T = 8;
+/* progression de chaque jeu : niveau le plus haut débloqué + étoiles de chaque niveau (sur cet ordinateur) */
+SAVE.prog = SAVE.prog || {};
+const prog = id => (SAVE.prog[id] = SAVE.prog[id] || {max: 1, st: {}});
+const nLv = id => INFO[id].lv.length;
 function setScene(s){ G.scene = s; G.banner = null; G.trans = 1; PS.length = 0; FTX.length = 0; if(s.enter) s.enter(); }
-function startGame(id){ RUN.idx = ORDER.indexOf(id); setScene(new GAMES[id](RUN.level)); }
-function nextGame(){ RUN.idx = (RUN.idx + 1) % ORDER.length; if(RUN.idx === 0) RUN.level++; setScene(new GAMES[ORDER[RUN.idx]](RUN.level)); }
+function startGame(id, lv, quick){ RUN.idx = ORDER.indexOf(id); const g = new GAMES[id](clamp(lv || prog(id).max, 1, nLv(id))); g.quick = !!quick; setScene(g); }
+function nextGame(){ RUN.idx = (RUN.idx + 1) % ORDER.length; startGame(ORDER[RUN.idx]); }
+function starShape(x, y, r, fill, line){
+  ctx.beginPath(); for(let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill(); if(line){ ctx.lineWidth = 1.5; ctx.strokeStyle = line; ctx.stroke(); }
+}
+function stars(x, y, n, r = 8, gap = 3){ for(let i = 0; i < 3; i++) starShape(x + (i - 1) * (2 * r + gap), y, r, i < n ? '#ffd34d' : 'rgba(255,255,255,.18)', i < n ? '#b8770b' : null); }
+function lockShape(x, y, s = 1){ ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(0, -4, 6, Math.PI, 0); ctx.stroke(); rr(-9, -4, 18, 13, 3); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill(); ctx.restore(); }
 
 class Game {
-  constructor(level){ this.level = level; this.score = 0; this.combo = 0; this.bestCombo = 0; this.good = 0; this.tot = 0;
-    this.state = 'intro'; this.st = 0; this.dur = 150; this.time = 150; this.timed = true; this.t = 0; this.endWhy = ''; }
+  constructor(level){ this.level = level; this.score = 0; this.combo = 0; this.bestCombo = 0; this.good = 0; this.tot = 0; this.nq = 8;
+    this.state = 'intro'; this.st = 0; this.dur = 150; this.time = 150; this.timed = false; this.t = 0; this.endWhy = ''; this.winFlag = null; }
+  /* question suivante, ou fin du niveau */
+  advance(fn){ if(this.tot >= this.nq) this.finish(); else fn(); }
+  progTxt(){ return 'question ' + Math.min(this.nq, this.tot + 1) + ' / ' + this.nq; }
+  goLevel(l, quick = true){ if(l > prog(this.id).max){ SFX.ko(); banner('Réussis d’abord le niveau ' + (l - 1) + ' pour débloquer celui-ci.', false, 2.4); return; } startGame(this.id, l, quick); }
+  afterEnd(){ if(this.success){ if(this.level < nLv(this.id)) startGame(this.id, this.level + 1, true); else nextGame(); } else startGame(this.id, this.level, true); }
   get id(){ return this.constructor.ID; }
   get mult(){ return 1 + Math.min(4, Math.floor(this.combo / 3)); }
   update(dt){
     this.st += dt; this.t += dt;
-    if(this.state === 'intro'){ if(this.st >= INTRO_T) this.play(); if(this.idle) this.idle(dt); return; }
+    if(this.state === 'intro'){ if(this.st >= (this.quick ? QUICK_T : INTRO_T)) this.play(); if(this.idle) this.idle(dt); return; }
     if(this.state === 'play'){
       if(this.timed){ const b = Math.ceil(this.time); this.time -= dt; if(this.time <= 10 && Math.ceil(this.time) !== b && this.time > 0) SFX.tick(); if(this.time <= 0){ this.time = 0; this.finish('Temps écoulé !'); } }
       if(this.state === 'play') this.tick(dt); return;
     }
-    if(this.state === 'end'){ if(this.idle) this.idle(dt); if(this.st >= END_T) nextGame(); }
+    if(this.state === 'end'){ if(this.idle) this.idle(dt); if(this.st >= END_T) this.afterEnd(); }
   }
   play(){ if(this.state !== 'intro') return; this.state = 'play'; this.st = 0; this.time = this.dur; SFX.go(); if(this.begin) this.begin(); }
   right(x, y, base = 100){
@@ -333,8 +354,13 @@ class Game {
   finish(why = ''){
     if(this.state !== 'play') return; this.state = 'end'; this.st = 0; this.endWhy = why; G.banner = null;
     const id = this.id, b = SAVE.best[id] || 0; this.record = this.score > b; if(this.record) SAVE.best[id] = this.score;
+    const acc = this.tot ? this.good / this.tot : 0;
+    this.success = this.winFlag != null ? this.winFlag : acc >= .5;
+    this.stars = this.success ? (acc >= .95 ? 3 : acc >= .75 ? 2 : 1) : 0;
+    const P = prog(id); P.st[this.level] = Math.max(P.st[this.level] || 0, this.stars);
+    this.unlocked = this.success && this.level + 1 > P.max && this.level < nLv(id); if(this.unlocked) P.max = this.level + 1;
     this.gain = Math.round(this.score / 100); SAVE.coins += this.gain; store();
-    SFX.win(); confetti(W / 2, 200, 120);
+    if(this.success){ SFX.win(); confetti(W / 2, 200, 120); } else SFX.select();
   }
   draw(){
     this.drawScene();
@@ -348,7 +374,8 @@ class Game {
     ctx.save();
     rr(16, 12, 330, 54, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = hexA(I.c, .8); ctx.stroke();
     T(I.nom, 34, 33, {s: fitS(I.nom, 22, 290, 800, FD), w: 800, f: FD, a: 'left', c: I.c});
-    T('Niveau ' + this.level + (RUN.marathon ? ' · jeu ' + (RUN.idx + 1) + '/6' : ''), 34, 54, {s: 13, w: 500, a: 'left', c: 'rgba(255,255,255,.75)'});
+    const sub = 'Niv. ' + this.level + ' · ' + I.lv[this.level - 1] + ' · ' + this.progTxt();
+    T(sub, 34, 54, {s: fitS(sub, 13, 300, 500), w: 500, a: 'left', c: 'rgba(255,255,255,.8)'});
     if(this.timed){
       const k = this.time / this.dur, low = this.time <= 10;
       rr(W / 2 - 90, 12, 180, 54, 27); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill();
@@ -357,7 +384,16 @@ class Game {
       const s = Math.max(0, Math.ceil(this.time)), sc = low ? 1 + .12 * Math.max(0, Math.sin(this.t * 12)) : 1;
       ctx.save(); ctx.translate(W / 2 + 14, 40); ctx.scale(sc, sc);
       T(Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), 0, 0, {s: 30, w: 700, f: FD, c: low ? '#ff8a9c' : '#fff'}); ctx.restore();
-    } else if(this.hudCenter) this.hudCenter();
+    } else {
+      const N = nLv(this.id), pw = 62, g = 8, x0 = 640 - (N * pw + (N - 1) * g) / 2, P = prog(this.id);
+      for(let l = 1; l <= N; l++){ const x = x0 + (l - 1) * (pw + g), on = l === this.level, open = l <= P.max, hv = open && over(x, 14, pw, 50);
+        rr(x, 14, pw, 50, 14); ctx.fillStyle = on ? I.c : hv ? 'rgba(255,255,255,.22)' : 'rgba(8,6,30,.78)'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = on ? '#fff' : open ? hexA(I.c, .7) : 'rgba(255,255,255,.2)'; ctx.stroke();
+        if(open){ T(String(l), x + pw / 2, 32, {s: 20, w: 800, f: FD, c: on ? '#1a0f00' : '#fff'}); stars(x + pw / 2, 52, P.st[l] || 0, 6, 2); }
+        else lockShape(x + pw / 2, 40);
+        hit(x, 14, pw, 50, () => { if(l !== this.level || this.state === 'end') this.goLevel(l); });
+      }
+    }
     rr(W - 316, 12, 300, 54, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,214,77,.6)'; ctx.stroke();
     coin(W - 286, 39, 15, this.t);
     T(String(this.score).replace(/\B(?=(\d{3})+(?!\d))/g, ' '), W - 262, 40, {s: 30, w: 800, f: FD, a: 'left', c: '#ffe066'});
@@ -372,11 +408,11 @@ class Game {
   }
   /* ---------- écran de présentation : règles + compte à rebours ---------- */
   drawIntro(){
-    const I = INFO[this.id], k = Math.min(1, this.st / .5), cd = INTRO_T - this.st;
+    const I = INFO[this.id], k = Math.min(1, this.st / .5), cd = (this.quick ? QUICK_T : INTRO_T) - this.st;
     ctx.save(); ctx.fillStyle = `rgba(5,3,20,${.72 * k})`; ctx.fillRect(0, 0, W, H);
     const y = 120 + (1 - easeBack(k)) * 80;
     ctx.globalAlpha = k;
-    T('NIVEAU ' + this.level + (RUN.marathon ? '  ·  JEU ' + (RUN.idx + 1) + ' / 6' : ''), W / 2, y, {s: 22, w: 600, c: I.c2, ls: 6});
+    T('NIVEAU ' + this.level + ' / ' + nLv(this.id) + '  ·  ' + I.lv[this.level - 1].toUpperCase(), W / 2, y, {s: 22, w: 600, c: I.c2, ls: 4});
     const ts = fitS(I.nom.toUpperCase(), 86, 1100, 800, FD);
     T(I.nom.toUpperCase(), W / 2, y + 78, {s: ts, w: 800, f: FD, c: '#fff', glow: I.c, gb: 30, st: hexA(I.c, .9), sw: 4});
     T(I.notion, W / 2, y + 146, {s: 24, w: 500, c: 'rgba(255,255,255,.85)'});
@@ -389,24 +425,31 @@ class Game {
   }
   /* ---------- écran de fin ---------- */
   drawEnd(){
-    const k = Math.min(1, this.st / .5), I = INFO[this.id];
+    const k = Math.min(1, this.st / .5), I = INFO[this.id], ok = this.success, last = this.level >= nLv(this.id);
     ctx.save(); ctx.fillStyle = `rgba(5,3,20,${.78 * k})`; ctx.fillRect(0, 0, W, H);
     const y = 90 + (1 - easeBack(k)) * 100; ctx.globalAlpha = k;
-    rr(W / 2 - 400, y, 800, 500, 30); ctx.fillStyle = 'rgba(20,14,60,.95)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = I.c; ctx.stroke();
-    T(this.endWhy || 'Bien joué !', W / 2, y + 52, {s: 26, w: 600, c: I.c2});
-    T(this.titleEnd || 'MANCHE TERMINÉE', W / 2, y + 108, {s: 56, w: 800, f: FD, c: '#fff', glow: I.c, gb: 24});
-    const sc = Math.round(this.score * Math.min(1, this.st / 1.2));
-    coin(W / 2 - 130, y + 196, 26, this.t);
-    T(String(sc).replace(/\B(?=(\d{3})+(?!\d))/g, ' '), W / 2 - 92, y + 198, {s: 64, w: 800, f: FD, a: 'left', c: '#ffe066', glow: '#ff7a18', gb: 16});
-    if(this.record && this.st > 1.2) T('NOUVEAU RECORD !', W / 2, y + 252, {s: 26, w: 800, f: FD, c: '#7cf7ff', glow: '#7cf7ff', gb: 14});
+    rr(W / 2 - 400, y, 800, 520, 30); ctx.fillStyle = 'rgba(20,14,60,.95)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ok ? I.c : '#9aa3c0'; ctx.stroke();
+    T(I.nom + ' · niveau ' + this.level + ' : ' + I.lv[this.level - 1], W / 2, y + 46, {s: 20, w: 600, c: I.c2});
+    T(ok ? 'NIVEAU ' + this.level + ' RÉUSSI !' : 'PRESQUE !', W / 2, y + 102, {s: 54, w: 800, f: FD, c: '#fff', glow: ok ? I.c : '#5a6aa8', gb: 24});
+    /* étoiles qui tombent une à une */
+    for(let i = 0; i < 3; i++){ const t0 = .5 + i * .35, kk = clamp((this.st - t0) / .35, 0, 1), on = i < this.stars && kk > 0;
+      const sc = on ? easeBack(kk) : 1; ctx.save(); ctx.translate(W / 2 + (i - 1) * 84, y + 180); ctx.scale(sc, sc); starShape(0, 0, 34, on ? '#ffd34d' : 'rgba(255,255,255,.14)', on ? '#b8770b' : null); ctx.restore();
+      if(on && kk < 1 && !this['sf' + i]){ this['sf' + i] = 1; SFX.coin(); burst(W / 2 + (i - 1) * 84, y + 180, {n: 18, cols: ['#ffd34d', '#fff']}); } }
     const acc = this.tot ? Math.round(100 * this.good / this.tot) : 0;
-    const st = [['Réussites', this.good + ' / ' + this.tot], ['Précision', acc + ' %'], ['Meilleure série', String(this.bestCombo)]];
-    st.forEach((s, i) => { const x = W / 2 - 250 + i * 250; T(s[1], x, y + 310, {s: 34, w: 800, f: FD}); T(s[0], x, y + 344, {s: 17, w: 500, c: 'rgba(255,255,255,.7)'}); });
+    let msg = ok ? (this.unlocked ? (last ? 'Tu as fini tous les niveaux de ce jeu !' : 'Le niveau ' + (this.level + 1) + ' est débloqué !') : 'Bravo !') : (this.winFlag === false ? 'BIP a gagné cette fois. On recommence ce niveau !' : 'Il faut au moins la moitié de bonnes réponses. On recommence ce niveau !');
+    T(msg, W / 2, y + 252, {s: 24, w: 600, c: ok ? '#7cf7ff' : '#ffd6a0'});
+    const st = [['Réussites', this.good + ' / ' + this.tot], ['Précision', acc + ' %'], ['Points', String(this.score).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')]];
+    st.forEach((s, i) => { const x = W / 2 - 250 + i * 250; T(s[1], x, y + 312, {s: 34, w: 800, f: FD, c: i === 2 ? '#ffe066' : '#fff'}); T(s[0], x, y + 346, {s: 17, w: 500, c: 'rgba(255,255,255,.7)'}); });
     const left = Math.max(0, END_T - this.st);
-    button(W / 2 - 330, y + 390, 300, 70, 'Rejouer', () => setScene(new GAMES[this.id](this.level)), {c: '#5a4bd6', c2: '#3b2fa8', tc: '#fff', s: 24});
-    button(W / 2 + 30, y + 390, 300, 70, 'Jeu suivant →', () => nextGame(), {s: 24});
-    rr(W / 2 + 40, y + 470, 280, 8, 4); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill();
-    rr(W / 2 + 40, y + 470, 280 * (left / END_T), 8, 4); ctx.fillStyle = '#ffb627'; ctx.fill();
+    if(ok){
+      button(W / 2 - 330, y + 396, 300, 70, 'Rejouer ce niveau', () => startGame(this.id, this.level, true), {c: '#5a4bd6', c2: '#3b2fa8', tc: '#fff', s: 22});
+      button(W / 2 + 30, y + 396, 300, 70, last ? 'Jeu suivant →' : 'Niveau ' + (this.level + 1) + ' →', () => this.afterEnd(), {s: 24});
+    } else {
+      button(W / 2 - 330, y + 396, 300, 70, 'Jeu suivant', () => nextGame(), {c: '#5a4bd6', c2: '#3b2fa8', tc: '#fff', s: 22});
+      button(W / 2 + 30, y + 396, 300, 70, 'Réessayer →', () => this.afterEnd(), {s: 24});
+    }
+    rr(W / 2 + 40, y + 478, 280, 8, 4); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill();
+    rr(W / 2 + 40, y + 478, 280 * (left / END_T), 8, 4); ctx.fillStyle = '#ffb627'; ctx.fill();
     ctx.restore();
   }
 }
@@ -500,7 +543,7 @@ class Hub {
   enter(){ RUN.marathon = false; say('Arcade décimale : six jeux sur les opérations avec les nombres décimaux. Appuie sur Jouer pour lancer le marathon.'); }
   update(dt){ this.t += dt; }
   onKey(k){ if(k === 'Enter' || k === ' '){ this.go(); } }
-  go(){ RUN.marathon = true; RUN.level = 1; startGame(ORDER[0]); }
+  go(){ RUN.marathon = true; const id = ORDER.find(g => (prog(g).st[nLv(g)] || 0) === 0) || ORDER[0]; startGame(id); }
   draw(){
     const t = this.t;
     drawSynth(t);
@@ -537,16 +580,18 @@ class Hub {
       const ns = fitS(I.nom, 27, cw - 186, 800, FD);
       wrap(I.nom, cw - 182, ns, 800).slice(0, 2).forEach((l, j) => T(l, x + 174, y + 62 + j * 30, {s: ns, w: 800, f: FD, a: 'left', c: '#fff'}));
       wrap(I.notion, cw - 186, 14, 500).slice(0, 2).forEach((l, j) => T(l, x + 174, y + 112 + j * 18, {s: 14, w: 500, a: 'left', c: 'rgba(255,255,255,.72)'}));
-      const b = SAVE.best[id]; T(b ? 'Record : ' + String(b).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : 'Pas encore joué', x + 174, y + 150, {s: 14, w: 600, a: 'left', c: b ? '#ffe066' : 'rgba(255,255,255,.5)'});
+      const P = prog(id), N = nLv(id), done = Object.values(P.st).reduce((a, v) => a + v, 0);
+      T('Niveau ' + Math.min(P.max, N) + ' / ' + N, x + 174, y + 150, {s: 14, w: 700, a: 'left', c: '#fff'});
+      starShape(x + 282, y + 149, 8, done ? '#ffd34d' : 'rgba(255,255,255,.2)', done ? '#b8770b' : null); T(done + ' / ' + 3 * N, x + 294, y + 150, {s: 14, w: 700, a: 'left', c: done ? '#ffe066' : 'rgba(255,255,255,.5)'});
       ctx.restore();
-      hit(x, y, cw, ch, () => { SFX.select(); RUN.marathon = true; RUN.level = 1; startGame(id); });
+      hit(x, y, cw, ch, () => { SFX.select(); RUN.marathon = true; startGame(id); });
     });
     /* bouton principal */
     const pulse = 1 + Math.sin(t * 4) * .025;
     ctx.save(); ctx.translate(W / 2, 610); ctx.scale(pulse, pulse); ctx.translate(-W / 2, -610);
     button(W / 2 - 250, 572, 500, 80, '▶  JOUER — TOUS LES JEUX', () => this.go(), {s: 30, f: FD, c: '#ffe066', c2: '#ff7a18', tc: '#3a1100'});
     ctx.restore();
-    T('Les jeux s’enchaînent tout seuls · chaque tour complet fait monter le niveau', W / 2, 678, {s: 16, w: 500, c: 'rgba(255,255,255,.8)'});
+    T('Chaque jeu a plusieurs niveaux : réussis-en un pour débloquer le suivant, puis passe au jeu d’après', W / 2, 678, {s: 16, w: 500, c: 'rgba(255,255,255,.8)'});
     /* pièces + réglages */
     rr(W - 230, 14, 214, 48, 16); ctx.fillStyle = 'rgba(8,6,30,.75)'; ctx.fill();
     coin(W - 204, 38, 14, t); T(SAVE.coins + ' pièces', W - 182, 39, {s: 22, w: 800, f: FD, a: 'left', c: '#ffe066'});
@@ -634,7 +679,7 @@ GAMES.train = class extends Game {
     const k = ((t * 40) % 260) - 60; drawLoco(x - 40 + k, y + 44, .32, '3,45', t, {dist: t * 200});
     T('×100', x + 30, y - 36, {s: 20, w: 800, f: FD, c: '#ffe066', glow: '#ff7a18', gb: 10}); ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 150; this.time = this.dur; this.paths = [0, 1, 2].map(trBuild); this.scroll = 0; this.q = null; this.sub = 'wait'; this.dist = 0; this.choice = null; this.smokeT = 0; this.build(); this.newQ(); }
+  constructor(lv){ super(lv); this.nq = 8; this.paths = [0, 1, 2].map(trBuild); this.scroll = 0; this.q = null; this.sub = 'wait'; this.dist = 0; this.choice = null; this.smokeT = 0; this.build(); this.newQ(); }
   build(){
     const P = this.paths;
     this.bgFar = offscreen(W * 2, 300, (x) => {
@@ -686,18 +731,20 @@ GAMES.train = class extends Game {
   }
   /* --------- une question --------- */
   newQ(){
-    const L = Math.min(3, this.level), harder = this.combo >= 6;
-    const shifts = L === 1 ? (harder ? [1, 2, 3, -1] : [1, 2, 3]) : L === 2 ? [1, 2, 3, -1, -2] : [1, 2, 3, -1, -2, -3];
+    /* 1 : × 10, 100, 1 000 · 2 : × 10, 100, 1 000 avec des zéros à ajouter · 3 : × 0,1, 0,01, 0,001 · 4 : tout */
+    const L = this.level;
+    const shifts = L <= 2 ? [1, 2, 3] : L === 3 ? [-1, -2, -3] : [1, 2, 3, -1, -2, -3];
     let a, s, r, opts;
     for(let tries = 0; tries < 200; tries++){
       s = pick(shifts);
-      const form = pick(L === 1 ? ['d1', 'd2', 'd2', 'int'] : ['d1', 'd2', 'd3', 'z', 'int']);
+      const form = pick(L === 1 ? ['d1', 'd2', 'd2', 'int'] : L === 2 ? ['int', 'd1', 'z', 'z'] : L === 3 ? ['d1', 'd2', 'int', 'z'] : ['d1', 'd2', 'd3', 'z', 'int']);
       if(form === 'int') a = [ri(2, 98), 0];
       else if(form === 'd1') a = [ri(11, 999), 1];
       else if(form === 'd2') a = [ri(101, 9999), 2];
       else if(form === 'd3') a = [ri(1001, 99999), 3];
       else a = [pick([ri(1, 9), ri(11, 99)]), pick([2, 3])];       /* 0,05 ; 0,072… */
       if(a[1] && a[0] % 10 === 0) a[0] += 1;
+      if(L === 2 && s === 1 && form !== 'z') s = pick([2, 3]);
       a = nrm(a); r = shiftD(a, s);
       if(decs(r) > 5 || cmpD(r, [10000000, 0]) >= 0) continue;
       const cand = shuf([s - 1, s + 1, -s, s + 2, s - 2]).filter(v => v !== s);
@@ -708,7 +755,7 @@ GAMES.train = class extends Game {
     this.q = {a, s, r, opts: shuf(opts)};
     this.q.good = this.q.opts.findIndex(o => same(o, r));
     this.choice = null; this.dist = 0; this.sub = 'approach'; this.res = null; this.subT = 0;
-    const tf = Math.max(5.5, 10.5 - .25 * Math.min(10, this.combo) - (Math.min(4, this.level) - 1) * .7);
+    const tf = Math.max(6, 10.5 - .35 * this.tot - (this.level - 1) * .4);
     this.vApp = (this.paths[1].fork + 40) / tf;
   }
   begin(){ SFX.horn(); }
@@ -745,7 +792,7 @@ GAMES.train = class extends Game {
       if(this.subT > (this.res ? 1.4 : 3.4)){ this.sub = 'leave'; this.subT = 0; if(this.sub === 'late') this.choice = 1; }
     } else if(this.sub === 'leave'){
       if(this.choice == null) this.choice = 1;
-      this.dist += 420 * dt; if(this.dist > P.L[P.L.length - 1] - 10 || this.subT > 2.2) this.newQ();
+      this.dist += 420 * dt; if(this.dist > P.L[P.L.length - 1] - 10 || this.subT > 2.2) this.advance(() => this.newQ());
     }
     if(this.sub === 'approach' || this.sub === 'run' || this.sub === 'leave'){ this.smokeT -= dt; if(this.smokeT <= 0){ this.smokeT = .09; const a = trAt(P, this.dist), s = trScale(a.y); smoke(a.x - 39 * s, a.y - 140 * s, 1); } }
   }
@@ -844,6 +891,30 @@ function banknote(x, y, v, s = 1){
   ctx.restore();
 }
 const euro = c => fmtK([c, 2], 2) + ' €';
+/* pièces et billets en euros */
+function drawMoney(v, x, y, s = 1){
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if(v >= 500){
+    const col = {500: ['#b7c4b0', '#7d8f78'], 1000: ['#ff9a85', '#d6503d'], 2000: ['#8fb4ff', '#3c6fd6']}[v];
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(-62, -32, 128, 68, 8); ctx.fill();
+    rr(-64, -34, 128, 68, 8); ctx.fillStyle = grad(-34, 34, col); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(26, 0, 22, 0, 7); ctx.fill();
+    T(String(v / 100), -28, 2, {s: 34, w: 800, f: FD, c: '#fff', st: 'rgba(0,0,0,.25)', sw: 3}); T('€', 26, 2, {s: 22, w: 800, c: 'rgba(255,255,255,.9)'});
+  } else {
+    const R = {1: 13, 2: 15, 5: 17, 10: 16, 20: 18, 50: 20, 100: 19, 200: 22}[v];
+    const copper = v <= 5, gold = v >= 10 && v <= 50;
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(1.5, 2.5, R, 0, 7); ctx.fill();
+    const outer = copper ? ['#f2a36a', '#b8602c'] : gold ? ['#ffe08a', '#c99418'] : v === 100 ? ['#ffe08a', '#c99418'] : ['#f2f4f8', '#9aa3b5'];
+    const inner = v === 100 ? ['#f2f4f8', '#9aa3b5'] : v === 200 ? ['#ffe08a', '#c99418'] : null;
+    ctx.fillStyle = grad(-R, R, outer); ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.stroke();
+    if(inner){ ctx.fillStyle = grad(-R, R, inner); ctx.beginPath(); ctx.arc(0, 0, R * .68, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(-R * .35, -R * .4, R * .3, R * .16, -.6, 0, 7); ctx.fill();
+    const lab = v >= 100 ? (v / 100) + '€' : v + 'c';
+    T(lab, 0, 1, {s: R * (lab.length > 2 ? .7 : .85), w: 800, c: 'rgba(60,30,0,.85)'});
+  }
+  ctx.restore();
+}
 const euroK = c => fmtK([c, 2], 2) + ' €';
 
 GAMES.caddie = class extends Game {
@@ -855,7 +926,7 @@ GAMES.caddie = class extends Game {
     drawProd(2, x - 30 + Math.sin(t) * 4, y - 8, .7); drawProd(5, x + 28, y - 12, .65);
     rr(x - 50, y - 64, 100, 30, 6); ctx.fillStyle = '#05140f'; ctx.fill(); T('12,50 €', x, y - 48, {s: 18, w: 700, c: '#7dffcf'}); ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 180; this.time = this.dur; this.belt = []; this.cart = []; this.phase = 'shop'; this.pad = new Pad(6); this.beltOff = 0; this.fly = []; this.build(); this.newClient(); }
+  constructor(lv){ super(lv); this.nq = 5; this.clients = 0; this.given = []; this.drag = null; this.belt = []; this.cart = []; this.phase = 'shop'; this.pad = new Pad(6); this.beltOff = 0; this.fly = []; this.build(); this.newClient(); }
   build(){
     this.wall = offscreen(W, 400, (x) => {
       x.fillStyle = '#efe2cc'; x.fillRect(0, 0, W, 400);
@@ -876,17 +947,17 @@ GAMES.caddie = class extends Game {
     });
   }
   newClient(){
-    const L = Math.min(3, this.level), n = L === 1 ? 2 : L === 2 ? ri(2, 3) : 3;
+    /* 1 : 2 articles, prix ronds · 2 : 2 articles, centimes · 3 : 3 articles · 4 : 3 articles, gros budget */
+    const L = this.level, n = L <= 2 ? 2 : 3;
     const NB = PROD.length - 4;                       /* les 4 derniers sont les petits articles */
-    const price = () => L === 1 ? ri(10, 45) * 10 : ri(100, 480);
+    const price = () => L === 1 ? ri(10, 45) * 10 : L === 4 ? ri(150, 990) : ri(100, 480);
     const cheap = () => L === 1 ? ri(1, 9) * 10 : ri(5, 95);
     this.items = shuf([...Array(NB).keys()]).map(i => ({p: i, c: price()}));
     this.small = shuf([0, 1, 2, 3].map(k => NB + k)).map(i => ({p: i, c: cheap()}));
     this.need = this.items.slice(0, n);
     this.budget = this.need.reduce((s, it) => s + it.c, 0);
-    this.note = this.budget < 1000 ? pick([1000, 2000]) : this.budget < 2000 ? 2000 : 5000;
-    if(this.note === 1000 && this.budget > 900) this.note = 2000;
-    this.cart = []; this.phase = 'shop'; this.pad.v = ''; this.payT = 0;
+    this.note = this.budget < 1000 ? (L === 4 ? 2000 : 1000) : this.budget < 2000 ? 2000 : 5000;
+    this.cart = []; this.phase = 'shop'; this.pad.v = ''; this.payT = 0; this.given = []; this.drag = null;
     /* tapis : les bons produits + des intrus, en boucle, avec un petit article à moins d'1 € tous les deux produits */
     const big = shuf(this.items.slice(0, Math.min(this.items.length, n + 3))), stream = [];
     big.forEach((it, i) => { stream.push(it); if(i % 2 === 1 && this.small.length > stream.filter(x => x.p >= NB).length) stream.push(this.small[stream.filter(x => x.p >= NB).length]); });
@@ -906,31 +977,55 @@ GAMES.caddie = class extends Game {
     if(this.phase !== 'shop' || this.state !== 'play') return;
     if(!this.cart.length){ banner('Attrape d’abord des produits sur le tapis !', false, 2); return; }
     const s = this.sum(), d = s - this.budget;
-    if(d === 0){ this.right(1090, 440, 150); SFX.coin(); burst(1090, 450, {n: 40, cols: ['#3ee0b0', '#ffe066', '#fff']}); this.phase = 'change'; this.pad.v = ''; this.payT = 0; banner(`Pile ${euro(this.budget)} ! Le client te donne un billet de ${this.note / 100} €.`, true, 2.6); }
+    if(d === 0){ this.right(1090, 440, 150); SFX.coin(); burst(1090, 450, {n: 40, cols: ['#3ee0b0', '#ffe066', '#fff']}); this.phase = 'change'; this.given = []; this.payT = 0; banner(`Pile ${euro(this.budget)} ! Le client te donne un billet de ${this.note / 100} €.`, true, 2.6); }
     else this.wrong(`Ton caddie fait ${euro(s)} : c’est ${euro(Math.abs(d))} de ${d > 0 ? 'trop' : 'moins que le budget'}. Enlève ou ajoute un produit (clique sur le ticket pour retirer).`, 4.2);
   }
+  /* ---------- la caisse : on glisse (ou on clique) les pièces et les billets ---------- */
+  slots(){ const S = [];
+    [500, 1000, 2000].forEach((v, i) => S.push({v, x: 580 + i * 182, y: 176, w: 170, h: 116}));
+    [200, 100, 50, 20].forEach((v, i) => S.push({v, x: 580 + i * 136, y: 304, w: 126, h: 108}));
+    [10, 5, 2, 1].forEach((v, i) => S.push({v, x: 580 + i * 136, y: 422, w: 126, h: 108}));
+    return S; }
+  gsum(){ return this.given.reduce((a, v) => a + v, 0); }
+  trayPos(i){ const notes = this.given.filter(v => v >= 500), v = this.given[i];
+    if(v >= 500){ const k = this.given.slice(0, i).filter(x => x >= 500).length; return [250 + (k % 3) * 18, 470 + Math.floor(k / 3) * 14 + (k % 3) * 8]; }
+    const k = this.given.slice(0, i).filter(x => x < 500).length; return [(notes.length ? 360 : 200) + (k % 5) * 40, 438 + Math.floor(k / 5) * 40]; }
+  onDown(x, y){
+    if(this.phase !== 'change' || this.state !== 'play' || this.payT < .4) return;
+    for(const sl of this.slots()) if(x >= sl.x && x <= sl.x + sl.w && y >= sl.y && y <= sl.y + sl.h){ this.drag = {v: sl.v, x, y, sx: x, sy: y}; SFX.click(); return; }
+    for(let i = this.given.length - 1; i >= 0; i--){ const [gx, gy] = this.trayPos(i), v = this.given[i], big = v >= 500;
+      if(big ? (x > gx - 60 && x < gx + 60 && y > gy - 32 && y < gy + 32) : Math.hypot(x - gx, y - gy) < 20){ this.given.splice(i, 1); SFX.click(); return; } }
+  }
+  onMove(x, y){ if(this.drag){ this.drag.x = x; this.drag.y = y; } }
+  onUp(x, y){
+    const d = this.drag; if(!d) return; this.drag = null;
+    const click = Math.hypot(x - d.sx, y - d.sy) < 10, inTray = x > 160 && x < 540 && y > 400 && y < 600;
+    if(click || inTray){ if(this.given.length >= 20){ banner('Ça fait beaucoup de pièces ! Vide le plateau et essaie avec de plus grosses pièces.', false, 2.6); return; } this.given.push(d.v); SFX.coin(); }
+  }
   checkChange(){
-    const v = parseIn(this.pad.v); if(!v){ this.pad.err = .4; return; }
-    const good = [this.note - this.budget, 2];
-    if(same(v, good)){ this.right(640, 300, 100); SFX.coin(); for(let i = 0; i < 12; i++) setTimeout(() => burst(rf(400, 880), rf(200, 400), {n: 14, cols: ['#ffe066', '#ffb627', '#fff'], k: 'spark'}), i * 40);
-      this.phase = 'bye'; this.payT = 0; banner(`${this.note / 100} € − ${euro(this.budget)} = ${euro(good[0])}. Merci, au revoir !`, true, 2.4); }
-    else { this.wrong(`${this.note / 100} € − ${euro(this.budget)} = ${euro(good[0])}. Astuce : complète d’abord jusqu’à l’euro suivant, puis jusqu’à ${this.note / 100} €.`, 4.6); this.phase = 'bye'; this.payT = -1.5; }
+    if(this.phase !== 'change') return;
+    if(!this.given.length){ banner('Glisse des pièces et des billets de la caisse vers le plateau.', false, 2.4); return; }
+    const good = this.note - this.budget, g = this.gsum();
+    if(g === good){ this.right(640, 300, 100); SFX.coin(); for(let i = 0; i < 12; i++) setTimeout(() => burst(rf(200, 520), rf(420, 580), {n: 14, cols: ['#ffe066', '#ffb627', '#fff'], k: 'spark'}), i * 40);
+      this.phase = 'bye'; this.payT = 0; banner(`${this.note / 100} € − ${euro(this.budget)} = ${euro(good)}. Merci, au revoir !`, true, 2.4); }
+    else { this.wrong(`Tu as rendu ${euro(g)}, mais il fallait rendre ${euro(good)} (${this.note / 100} € − ${euro(this.budget)}). Astuce : complète d’abord jusqu’à l’euro suivant, puis jusqu’à ${this.note / 100} €.`, 5); this.phase = 'bye'; this.payT = -2; }
   }
   onKey(k){
     if(this.state === 'intro' && (k === 'Enter' || k === ' ')) return this.play();
     if(this.state !== 'play') return;
-    if(this.phase === 'change'){ if(k === 'Enter') this.checkChange(); else this.pad.key(k); }
+    if(this.phase === 'change'){ if(k === 'Enter') this.checkChange(); else if(k === 'Backspace') this.given.pop(); }
     else if(this.phase === 'shop' && k === 'Enter') this.pay();
   }
+  progTxt(){ return 'client ' + Math.min(this.nq, this.clients + 1) + ' / ' + this.nq; }
   idle(dt){ this.beltOff += dt * 60; }
   tick(dt){
     this.idle(dt); this.payT += dt; this.clientIn = Math.min(1, this.clientIn + dt * 2);
-    const v = 62 + Math.min(3, this.level) * 12;
+    const v = 62 + this.level * 8;
     if(this.phase === 'shop') this.belt.forEach(b => { b.x -= v * dt; });
     const out = this.belt.filter(b => b.x < 30);
     out.forEach(b => { const maxX = Math.max(900, ...this.belt.map(c => c.x)); b.x = maxX + 140; });
     this.fly.forEach(f => f.t += dt * 2.2); this.fly = this.fly.filter(f => f.t < 1);
-    if(this.phase === 'bye' && this.payT > 2.2) this.newClient();
+    if(this.phase === 'bye' && this.payT > 2.2){ this.clients++; if(this.clients >= this.nq) this.finish(); else this.newClient(); }
   }
   cartPos(slot){ return [92 + (slot % 4) * 62, 640 - Math.floor(slot / 4) * 30]; }
   drawScene(){
@@ -999,14 +1094,29 @@ GAMES.caddie = class extends Game {
       const k = easeBack(Math.min(1, this.payT / .4));
       ctx.save(); ctx.fillStyle = 'rgba(5,3,20,.55)'; ctx.fillRect(0, 70, W, H - 70);
       ctx.translate(0, (1 - k) * 200); ctx.globalAlpha = Math.min(1, this.payT / .2 + (this.payT < 0 ? 1 : 0));
-      rr(180, 100, 920, 560, 28); ctx.fillStyle = 'rgba(20,16,56,.97)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#3ee0b0'; ctx.stroke();
-      T('RENDS LA MONNAIE', 430, 150, {s: 34, w: 800, f: FD, c: '#fff', glow: '#3ee0b0', gb: 14});
-      banknote(430, 290, this.note / 100, 1.05 + Math.sin(this.t * 2) * .02);
-      T(`Les courses coûtent ${euroK(this.budget)}.`, 430, 418, {s: 24, w: 500});
-      T(`Le client paie avec ${this.note / 100} €.`, 430, 456, {s: 24, w: 500});
-      T('Combien lui rends-tu ?', 430, 506, {s: 28, w: 700, c: '#ffe066'});
-      this.pad.screen(730, 128, 330, 74, {post: ' €', s: 40});
-      if(this.phase === 'change') this.pad.draw(730, 218, 330, () => this.checkChange(), {kh: 66});
+      rr(140, 92, 1000, 600, 28); ctx.fillStyle = 'rgba(20,16,56,.97)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#3ee0b0'; ctx.stroke();
+      T('RENDS LA MONNAIE', 350, 132, {s: 32, w: 800, f: FD, c: '#fff', glow: '#3ee0b0', gb: 14});
+      banknote(350, 232, this.note / 100, .78 + Math.sin(this.t * 2) * .015);
+      T(`Les courses coûtent ${euroK(this.budget)}.`, 350, 330, {s: 22, w: 500});
+      T(`Le client paie avec ${this.note / 100} €.`, 350, 362, {s: 22, w: 500});
+      T('Rends-lui la monnaie :', 350, 394, {s: 22, w: 700, c: '#ffe066'});
+      /* le plateau de la monnaie rendue */
+      rr(160, 410, 380, 190, 18); ctx.fillStyle = '#123d2e'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = this.drag ? '#ffe066' : '#3ee0b0'; ctx.stroke();
+      if(!this.given.length) T('Glisse ici les pièces et les billets', 350, 505, {s: 17, w: 500, c: 'rgba(255,255,255,.55)'});
+      this.given.forEach((v, i) => { const [gx, gy] = this.trayPos(i); drawMoney(v, gx, gy, v >= 500 ? .62 : .85); });
+      if(this.level <= 2 && this.given.length) T('Tu rends : ' + euroK(this.gsum()), 530, 590, {s: 17, w: 700, a: 'right', c: '#7dffcf'});
+      if(this.phase === 'change'){
+        button(160, 616, 130, 60, 'Vider', () => { this.given = []; }, {c: '#5a4bd6', c2: '#3b2fa8', tc: '#fff', s: 20, r: 14});
+        button(304, 616, 236, 60, 'Rendre ✓', () => this.checkChange(), {c: '#3ee0b0', c2: '#14a37f', tc: '#03291f', s: 24, r: 14});
+      }
+      /* le tiroir-caisse */
+      rr(564, 160, 560, 384, 20); ctx.fillStyle = grad(160, 544, ['#3a4058', '#20243a']); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#7a84a8'; ctx.stroke();
+      this.slots().forEach(sl => { const hv = this.phase === 'change' && over(sl.x, sl.y, sl.w, sl.h);
+        rr(sl.x, sl.y, sl.w, sl.h, 12); ctx.fillStyle = hv ? '#2c3352' : '#14182a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = hv ? '#ffe066' : 'rgba(0,0,0,.5)'; ctx.stroke();
+        if(sl.v >= 500){ for(let j = 2; j >= 0; j--) drawMoney(sl.v, sl.x + sl.w / 2 + j * 3, sl.y + sl.h / 2 - j * 3, .78); }
+        else { for(let j = 2; j >= 0; j--) drawMoney(sl.v, sl.x + sl.w / 2 - 14 + j * 14, sl.y + sl.h / 2 + 4 - j * 4, 1); } });
+      T('Glisse ou clique sur une pièce · clique sur le plateau pour en retirer une', 844, 566, {s: 15, w: 500, c: 'rgba(255,255,255,.7)'});
+      if(this.drag) drawMoney(this.drag.v, this.drag.x, this.drag.y, this.drag.v >= 500 ? .8 : 1.15);
       ctx.restore();
     }
   }
@@ -1024,7 +1134,7 @@ GAMES.pose = class extends Game {
     T('12,4', x + 22, yy + 16, {s: 15, w: 700, a: 'right', f: 'monospace'}); T('+ 3,75', x + 30, yy + 36, {s: 15, w: 700, a: 'right', f: 'monospace'});
     ['#b06bff', '#ff4fd8', '#4fa8ff'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(x - 70 + i * 47, y + 52, 45, 18); }); ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 180; this.time = this.dur; this.pad = new Pad(7); this.rubble = []; this.rain = Array.from({length: 90}, () => [Math.random() * W, Math.random() * H, 500 + Math.random() * 400]); this.build(); this.newBlock(); }
+  constructor(lv){ super(lv); this.nq = 6; this.pad = new Pad(7); this.rubble = []; this.rain = Array.from({length: 90}, () => [Math.random() * W, Math.random() * H, 500 + Math.random() * 400]); this.build(); this.newBlock(); }
   build(){
     this.city = offscreen(W, H, (x) => {
       const g = x.createLinearGradient(0, 0, 0, H); ['#05031a', '#1b0a45', '#4a1466', '#120624'].forEach((c, i) => g.addColorStop(i / 3, c)); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -1043,7 +1153,7 @@ GAMES.pose = class extends Game {
      3 : soustraction sans retenue                                   8,75 − 3,4
      4 : soustraction avec retenue (et des zéros à ajouter)          15,2 − 3,47
      5 : additions et soustractions, jusqu'aux millièmes            143,57 − 9,431 */
-  diff(){ return Math.min(5, Math.floor(this.good / 2) + (Math.min(3, this.level) - 1) * 2); }
+  diff(){ return this.level - 1; }
   gen(){
     const d = this.diff();
     const mk = (i, k) => { let n = ri(10 ** (i - 1), 10 ** i - 1) * 10 ** k + (k ? ri(1, 10 ** k - 1) : 0); if(k && n % 10 === 0) n += 1; return [n, k]; };
@@ -1074,9 +1184,10 @@ GAMES.pose = class extends Game {
     q.off = q.ka - q.kb; if(q.off === 0) q.off = pick([-1, 1]);
     this.step = 'align'; this.pad.v = ''; this.by = 0; this.bh = 262; this.boomT = 0; this.wob = 0;
     this.res = {}; this.cur = -q.maxD; this.carry = {};
-    const T0 = Math.max(16, 34 - (Math.min(4, this.level) - 1) * 6 - Math.min(8, this.combo));
+    const T0 = Math.max(24, 44 - this.tot * 2 - (this.level - 1) * 2);
     this.vy = (this.floorY() - this.bh - PW.y - 10) / T0; this.fast = false;
   }
+  progTxt(){ return 'opération ' + Math.min(this.nq, this.tot + 1) + ' / ' + this.nq; }
   floorY(){ return PW.y + PW.h - this.rubble.length * PW.rub; }
   shift(d){ if(this.step !== 'align' || this.state !== 'play') return; this.q.off += d; SFX.click(); this.q.off = clamp(this.q.off, -4, 4); }
   lockAlign(){
@@ -1121,7 +1232,7 @@ GAMES.pose = class extends Game {
   idle(dt){ this.rain.forEach(r => { r[1] += r[2] * dt; r[0] -= r[2] * dt * .12; if(r[1] > H){ r[1] = -20; r[0] = Math.random() * W * 1.1; } }); }
   tick(dt){
     this.idle(dt); this.wob = Math.max(0, this.wob - dt);
-    if(this.step === 'boom'){ this.boomT += dt; if(this.boomT > .9) this.newBlock(); return; }
+    if(this.step === 'boom'){ this.boomT += dt; if(this.boomT > .9) this.advance(() => this.newBlock()); return; }
     this.by += (this.fast ? 520 : this.vy) * dt;
     const bottom = this.floorY() - this.bh - PW.y;
     if(this.by >= bottom){
@@ -1129,8 +1240,8 @@ GAMES.pose = class extends Game {
       if(this.step !== 'fall') this.wrong(`Trop tard ! ${fmt(this.q.a)} ${this.q.op} ${fmt(this.q.b)} = ${fmt(this.q.r)}.`, 3.4);
       this.rubble.push({c: pick(['#5a2d8a', '#7a2d6e', '#2d4a8a']), q: `${fmt(this.q.a)} ${this.q.op} ${fmt(this.q.b)}`});
       for(let i = 0; i < 30; i++) PS.push({x: PW.x + rf(0, PW.w), y: this.floorY(), vx: rf(-200, 200), vy: rf(-300, -60), g: 900, dr: .99, life: rf(.5, 1), t: 0, s: rf(5, 10), c: '#9a7acc', k: 'sq', rot: 0, vr: rf(-8, 8), add: false});
-      if(this.rubble.length >= 5){ this.finish('Le puits est plein !'); return; }
-      this.newBlock();
+      if(this.rubble.length > 4) this.rubble.shift();
+      this.advance(() => this.newBlock());
     }
   }
   drawRows(cx, y0){
@@ -1211,7 +1322,7 @@ GAMES.pose = class extends Game {
     T('Calcule le résultat', 66, s1 ? 506 : 310, {s: 24, w: 700, a: 'left', c: s2 ? '#fff' : 'rgba(255,255,255,.45)'});
     if(!s1){ const lines = ['Écris le résultat chiffre', 'par chiffre, en partant', 'de la case de droite.', '', 'Une retenue ? Clique sur', 'le petit rond au-dessus', 'de la colonne.'];
       lines.forEach((l, i) => T(l, 66, 352 + i * 28, {s: 19, w: 500, a: 'left', c: 'rgba(255,255,255,.8)'})); }
-    T('Gravats : ' + this.rubble.length + ' / 5', 66, 650, {s: 18, w: 600, a: 'left', c: this.rubble.length >= 3 ? '#ff9db0' : 'rgba(255,255,255,.75)'});
+    T('Opération ' + Math.min(this.nq, this.tot + 1) + ' / ' + this.nq, 66, 650, {s: 18, w: 600, a: 'left', c: 'rgba(255,255,255,.8)'});
     /* pavé à droite */
     glass(910, 120, 330, 560, {glow: 'rgba(124,247,255,.5)'});
     rr(930, 140, 290, 72, 14); ctx.fillStyle = this.pad.err > 0 ? '#3a0d1c' : '#05140f'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = this.pad.err > 0 ? '#ff5c7a' : '#3ee0b0'; ctx.stroke(); this.pad.err = Math.max(0, this.pad.err - 1 / 60);
@@ -1261,7 +1372,7 @@ GAMES.tir = class extends Game {
     ctx.fillStyle = '#7a6a5a'; ctx.beginPath(); ctx.arc(x - 30, y - 30, 18, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x + 32, y - 22, 16, 0, 7); ctx.fill();
     T('29,89', x - 30, y - 30, {s: 11, w: 800}); T('298,9', x + 32, y - 22, {s: 11, w: 800}); ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 150; this.time = this.dur; this.sx = W / 2; this.tx = W / 2; this.bul = []; this.ast = []; this.cool = 0; this.shield = 3; this.waveT = 0; this.keys = {}; this.build(); this.newWave(); }
+  constructor(lv){ super(lv); this.nq = 8; this.sx = W / 2; this.tx = W / 2; this.bul = []; this.ast = []; this.cool = 0; this.shield = 3; this.waveT = 0; this.keys = {}; this.build(); this.newWave(); }
   build(){
     this.space = offscreen(W, H, (x) => {
       const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#04021a'); g.addColorStop(1, '#0d0630'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -1283,10 +1394,11 @@ GAMES.tir = class extends Game {
     this.stars = Array.from({length: 120}, () => [Math.random() * W, Math.random() * H, rf(.3, 1)]);
   }
   gen(){
-    const L = Math.min(3, this.level) + (this.combo >= 6 ? 1 : 0);
+    /* 1 : additions · 2 : décimal × entier · 3 : décimal × décimal · 4 : plus grands, plus de décimales */
+    const L = this.level === 1 ? 0 : this.level - 1;
     let a, b, op, r;
     for(let t = 0; t < 100; t++){
-      op = L === 1 ? pick(['×', '×', '+']) : '×';
+      op = L === 0 ? '+' : '×';
       if(op === '+'){ a = [ri(101, 899), 1]; b = [ri(101, 899), 1]; r = addD(a, b); }
       else if(L === 1){ a = [ri(12, 99), 1]; b = [ri(2, 9), 0]; r = mulD(a, b); }
       else if(L === 2){ a = [ri(12, 99), 1]; b = [ri(12, 99), 1]; r = mulD(a, b); }
@@ -1300,7 +1412,7 @@ GAMES.tir = class extends Game {
   }
   newWave(){
     this.q = this.gen(); this.waveT = 0;
-    const v = 22 + Math.min(3, this.level - 1) * 7 + Math.min(6, this.combo) * 1.5;   /* élèves en difficulté : descente lente (≈ 17 s au début) */
+    const v = 22 + (this.level - 1) * 3 + this.tot * 1.2;   /* élèves en difficulté : descente lente (≈ 17 s au début) */
     const cols = shuf([0, 1, 2]);
     this.ast = this.q.opts.map((o, i) => ({v: o, ok: i === this.q.good, x: 230 + cols[i] * 410 + rf(-50, 50), y: -80 - rf(0, 60), vy: v * rf(.9, 1.1), ph: rf(0, 6), rot: rf(0, 6), vr: rf(-.6, .6), spr: ri(0, 2), dead: false, hitT: 0}));
   }
@@ -1329,7 +1441,7 @@ GAMES.tir = class extends Game {
         else { a.dead = true; burst(a.x, a.y, {n: 14, cols: ['#9a8a7a', '#fff'], v1: 200}); }
       }
     }
-    if(this.pending != null){ this.pending -= dt; if(this.pending <= 0){ this.pending = null; this.newWave(); } }
+    if(this.pending != null){ this.pending -= dt; if(this.pending <= 0){ this.pending = null; this.advance(() => this.newWave()); } }
   }
   nextIn(s){ if(this.pending == null) this.pending = s; }
   hitAst(a){
@@ -1339,9 +1451,9 @@ GAMES.tir = class extends Game {
     burst(a.x, a.y, {n: 50, cols: big ? ['#7cf7ff', '#ffffff', '#4fa8ff'] : ['#ff5c7a', '#ffb627', '#fff'], v0: 100, v1: 600, g: 0, dr: .95});
     if(a.ok){ this.right(a.x, a.y - 40, 100 + Math.max(0, Math.round(60 - this.waveT * 5))); banner(this.hint().replace(', donc le bon résultat est', ' →'), true, 2.4);
       this.ast.forEach(o => { if(!o.dead){ o.dead = true; burst(o.x, o.y, {n: 12, cols: ['#9a8a7a', '#fff'], v1: 200}); } }); this.nextIn(.9); }
-    else { this.loseShield(); this.wrong(`${fmt(a.v)} n’est pas possible. ` + this.hint(), 4.4); }
+    else { this.loseShield(); this.wrong(`${fmt(a.v)} n’est pas possible. ` + this.hint(), 4.4); this.ast.forEach(o => { if(!o.dead){ o.dead = true; burst(o.x, o.y, {n: 12, cols: o.ok ? ['#7cf7ff', '#fff'] : ['#9a8a7a', '#fff'], v1: 200}); } }); this.nextIn(2.6); }
   }
-  loseShield(){ this.shield--; flash('#ff3355', .35); if(this.shield <= 0){ this.shield = 0; setTimeout(() => this.finish('Bouclier détruit !'), 700); } }
+  loseShield(){ flash('#ff3355', .35); }
   drawScene(){
     ctx.drawImage(this.space, 0, 0);
     this.stars.forEach(s => { ctx.fillStyle = `rgba(255,255,255,${s[2]})`; ctx.fillRect(s[0], s[1], 2 * s[2], 2 * s[2] + 4 * s[2]); });
@@ -1369,8 +1481,7 @@ GAMES.tir = class extends Game {
     if(this.shield > 0){ ctx.save(); ctx.globalAlpha = .18 + .06 * Math.sin(this.t * 5); ctx.fillStyle = '#7cf7ff'; ctx.beginPath(); ctx.ellipse(this.sx, 640, 90, 74, 0, 0, 7); ctx.fill(); ctx.restore(); }
     drawShip(this.sx, 648, this.t, 1, tilt);
     /* boucliers */
-    T('BOUCLIER', 40, 104, {s: 15, w: 800, a: 'left', c: '#7cf7ff', ls: 3});
-    for(let i = 0; i < 3; i++){ rr(40 + i * 46, 118, 38, 20, 6); ctx.fillStyle = i < this.shield ? '#7cf7ff' : 'rgba(255,255,255,.15)'; ctx.fill(); }
+
     T('Astuce : arrondis chaque nombre, puis calcule de tête.', W / 2, 176, {s: 16, w: 500, c: 'rgba(255,255,255,.75)'});
   }
 };
@@ -1442,6 +1553,7 @@ const lineK = (cells, n, k, who) => {
 function winner(cells, k){ for(const L of lineK(cells, 0, k)){ const w = cells[L[0]].who; if(w && L.every(i => cells[i].who === w)) return {who: w, L}; } return null; }
 
 /* ------------------------------------------------------------------ */
+const MORP_LV = ['× 10, × 100, × 1 000', '× 10, × 0,1, × 0,01', 'décimal × entier', 'décimal × décimal'];
 GAMES.morpion = class extends Game {
   static ID = 'morpion';
   static icon(x, y, t){
@@ -1450,11 +1562,24 @@ GAMES.morpion = class extends Game {
     [[0, 1], [4, 1], [2, 2], [6, 2]].forEach(([i, w], k) => { if((t * 1.5) % 5 > k) token(x - 44 + (i % 3) * 44, y - 44 + Math.floor(i / 3) * 44, 15, w); });
     ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 160; this.time = this.dur; this.wins = [0, 0]; this.newMatch(); }
+  constructor(lv){ super(lv); this.wins = [0, 0]; this.diff = lv; this.matches = 0; this.newMatch(); }
+  progTxt(){ return 'match ' + Math.min(3, this.matches + 1) + ' / 3'; }
+  /* 4 niveaux, au choix dans la barre du haut :
+     1 : un nombre × 10, 100 ou 1 000 · 2 : un nombre × 10, 0,1 ou 0,01 · 3 : un décimal × un entier · 4 : un décimal × un décimal
+     aux niveaux 1 à 3, on choisit UN nombre et UN multiplicateur (le plateau contient les 9 produits possibles) */
   newMatch(){
-    const L = Math.min(3, this.level);
-    const pool = [['0,5', '2', '3', '4', '5', '1,5', '2,5', '6'], ['0,2', '0,5', '1,2', '1,5', '2', '2,5', '3', '4', '0,4'], ['0,3', '0,4', '1,2', '1,5', '2,5', '0,8', '3', '5', '0,6', '1,1']][L - 1];
-    for(let t = 0; t < 200; t++){
+    const L = this.diff; this.grp = null;
+    for(let t = 0; t < 300; t++){
+      if(L <= 3){
+        const A = [], B = L === 1 ? [[10, 0], [100, 0], [1000, 0]] : L === 2 ? [[10, 0], [1, 1], [1, 2]] : shuf([2, 3, 4, 5, 6]).slice(0, 3).sort((a, b) => a - b).map(n => [n, 0]);
+        const forms = L === 3 ? [() => [ri(2, 49), 1]] : [() => [ri(11, 99), 1], () => [ri(101, 999), 2], () => [ri(1, 9), 1], () => [ri(11, 99), 2], () => [ri(2, 99), 0]];
+        while(A.length < 3){ const f = pick(forms)(); if(f[1] && f[0] % 10 === 0) continue; const v = nrm(f); if(!A.some(a => same(a, v))) A.push(v); }
+        const pr = []; A.forEach(a => B.forEach(b => pr.push(mulD(a, b))));
+        if(pr.some((p, i) => pr.findIndex(q => same(q, p)) !== i)) continue;
+        this.F = [...A, ...B.map(nrm)]; this.grp = [0, 0, 0, 1, 1, 1]; this.cells = shuf(pr).map(v => ({v, who: 0, drop: 0}));
+        break;
+      }
+      const pool = ['0,2', '0,5', '1,2', '1,5', '2', '2,5', '3', '4', '0,4'];
       const F = shuf(pool).slice(0, 6).map(dc).sort((a, b) => cmpD(a, b)); const pr = [];
       for(let i = 0; i < 6; i++) for(let j = i + 1; j < 6; j++){ const p = mulD(F[i], F[j]); if(!pr.some(q => same(q, p))) pr.push(p); }
       if(pr.length < 9) continue;
@@ -1468,8 +1593,9 @@ GAMES.morpion = class extends Game {
     if(this.phase !== 'p_pick' && this.phase !== 'p_cell') return; if(this.state !== 'play') return;
     const k = this.sel.indexOf(i);
     if(k >= 0){ this.sel.splice(k, 1); this.phase = 'p_pick'; SFX.click(); return; }
-    if(this.sel.length === 2) this.sel = [];
-    this.sel.push(i); SFX.select();
+    if(this.grp){ this.sel = this.sel.filter(j => this.grp[j] !== this.grp[i]); this.sel.push(i); this.sel.sort((a, b) => a - b); }
+    else { if(this.sel.length === 2) this.sel = []; this.sel.push(i); }
+    SFX.select();
     if(this.sel.length === 2){
       const p = mulD(this.F[this.sel[0]], this.F[this.sel[1]]);
       if(this.free(p) < 0){ banner(`${fmt(this.F[this.sel[0]])} × ${fmt(this.F[this.sel[1]])} = ${fmt(p)} : ce produit n’est pas dans une case libre. Choisis deux autres facteurs.`, false, 3.4); this.sel = []; this.phase = 'p_pick'; SFX.ko(); return; }
@@ -1488,20 +1614,19 @@ GAMES.morpion = class extends Game {
     const w = winner(this.cells, 3);
     if(w || this.cells.every(c => c.who)){ this.win = w; this.phase = 'over'; this.endT = 0;
       if(w && w.who === 1){ this.wins[0]++; this.score += 300 * this.mult; pop(640, 300, 'VICTOIRE ! +' + 300 * this.mult, '#ffe066', 46); SFX.win(); confetti(640, 250, 120); this.mood = 'sad'; }
-      else if(w){ this.wins[1]++; this.mood = 'happy'; SFX.ko(); banner('BIP a aligné 3 jetons. Revanche !', false, 2.4); }
+      else if(w){ this.wins[1]++; this.mood = 'happy'; SFX.ko(); banner(this.matches < 2 ? 'BIP a aligné 3 jetons. Revanche !' : 'BIP a aligné 3 jetons.', false, 2.4); }
       else { this.score += 100; pop(640, 300, 'Match nul +100', '#fff', 40); this.mood = 'idle'; }
       return; }
     if(who === 1){ this.phase = 'bot'; this.pt = 0; this.planBot(); } else { this.phase = 'p_pick'; this.mood = 'idle'; }
   }
   planBot(){
     const cand = [];
-    for(let i = 0; i < 6; i++) for(let j = i + 1; j < 6; j++){ const p = mulD(this.F[i], this.F[j]), c = this.free(p); if(c >= 0) cand.push([i, j, c]); }
+    for(let i = 0; i < 6; i++) for(let j = i + 1; j < 6; j++){ if(this.grp && this.grp[i] === this.grp[j]) continue; const p = mulD(this.F[i], this.F[j]), c = this.free(p); if(c >= 0) cand.push([i, j, c]); }
     if(!cand.length){ this.botMove = null; return; }
     const score = ([, , c]) => { const test = (who) => { this.cells[c].who = who; const w = winner(this.cells, 3); this.cells[c].who = 0; return !!w; };
       return (test(2) ? 1000 : 0) + (test(1) ? 500 : 0) + (c === 4 ? 30 : [0, 2, 6, 8].includes(c) ? 15 : 0) + Math.random() * 10; };
     cand.sort((a, b) => score(b) - score(a));
-    const L = Math.min(3, this.level);
-    this.botMove = Math.random() < [.45, .2, .05][L - 1] ? pick(cand) : cand[0];
+    this.botMove = Math.random() < [.4, .3, .2, .1][this.diff - 1] ? pick(cand) : cand[0];
     this.mood = 'think';
   }
   onKey(k){ if(this.state === 'intro' && (k === 'Enter' || k === ' ')) this.play(); }
@@ -1516,43 +1641,51 @@ GAMES.morpion = class extends Game {
       if(this.pt > 2.6){ const c = this.cells[m[2]]; c.who = 2; c.drop = 0; SFX.drop(); const [cx, cy] = this.cellXY(m[2]); burst(cx, cy, {n: 20, cols: ['#ffb627', '#fff']});
         this.botSel = []; this.botSay = ''; this.after(2); }
     }
-    if(this.phase === 'over'){ this.endT += dt; if(this.endT > 2.8) this.newMatch(); }
+    if(this.phase === 'over'){ this.endT += dt; if(this.endT > 2.8){ this.matches++;
+      if(this.win && this.win.who === 1){ this.winFlag = true; this.finish(); }
+      else if(this.matches >= 3){ this.winFlag = false; this.finish(); }
+      else this.newMatch(); } }
   }
-  cellXY(i){ return [430 + (i % 3) * 150 + 70, 96 + Math.floor(i / 3) * 150 + 70]; }
+  cellXY(i){ return [492 + (i % 3) * 140, 193 + Math.floor(i / 3) * 140]; }
+  chipX(i){ return this.grp ? 250 + i * 122 + (i >= 3 ? 40 : 0) : 268 + i * 128; }
   drawScene(){
     ctx.drawImage(woodBG(), 0, 0);
     const live = this.state === 'play';
     /* plateau */
-    ctx.save(); rr(412, 80, 486, 486, 28); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill(); rr(406, 72, 486, 486, 28); ctx.fillStyle = grad(72, 558, ['#2c3556', '#161c33']); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#ffb627'; ctx.stroke(); ctx.restore();
+    ctx.save(); rr(423, 126, 446, 446, 28); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill(); rr(417, 118, 446, 446, 28); ctx.fillStyle = grad(118, 564, ['#2c3556', '#161c33']); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#ffb627'; ctx.stroke(); ctx.restore();
     const prod = this.sel.length === 2 ? mulD(this.F[this.sel[0]], this.F[this.sel[1]]) : null;
     this.cells.forEach((c, i) => {
-      const [cx, cy] = this.cellXY(i), x = cx - 66, y = cy - 66, hv = live && this.phase === 'p_cell' && !c.who && over(x, y, 132, 132);
+      const [cx, cy] = this.cellXY(i), x = cx - 62, y = cy - 62, hv = live && this.phase === 'p_cell' && !c.who && over(x, y, 124, 124);
       const inWin = this.win && this.win.L.includes(i);
-      rr(x, y, 132, 132, 18); ctx.fillStyle = hv ? '#fff7dc' : '#f3e7cf'; ctx.fill();
+      rr(x, y, 124, 124, 18); ctx.fillStyle = hv ? '#fff7dc' : '#f3e7cf'; ctx.fill();
       ctx.lineWidth = inWin ? 6 : 2; ctx.strokeStyle = inWin ? '#ffe066' : '#c9b48a'; ctx.stroke();
-      const lab = fmt(c.v); T(lab, cx, cy + 2, {s: fitS(lab, 40, 116, 700), w: 700, c: c.who ? 'rgba(58,36,16,.25)' : '#3a2410'});
-      if(c.who){ const k = easeBack(c.drop); token(cx, cy - (1 - c.drop) * 120, 50, c.who, .4 + .6 * k); }
-      if(live && this.phase === 'p_cell' && !c.who) hit(x, y, 132, 132, () => this.pickCell(i));
+      const lab = fmt(c.v); T(lab, cx, cy + 2, {s: fitS(lab, 38, 110, 700), w: 700, c: c.who ? 'rgba(58,36,16,.25)' : '#3a2410'});
+      if(c.who){ const k = easeBack(c.drop); token(cx, cy - (1 - c.drop) * 120, 47, c.who, .4 + .6 * k); }
+      if(live && this.phase === 'p_cell' && !c.who) hit(x, y, 124, 124, () => this.pickCell(i));
     });
     if(this.win){ const a = this.cellXY(this.win.L[0]), b = this.cellXY(this.win.L[2]); ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,224,102,.85)'; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 20;
       const k = Math.min(1, this.endT * 2); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(lerp(a[0], b[0], k), lerp(a[1], b[1], k)); ctx.stroke(); ctx.restore(); }
     /* facteurs */
-    T('LES FACTEURS', 650, 590, {s: 15, w: 800, c: 'rgba(255,240,210,.8)', ls: 4});
-    this.F.forEach((f, i) => { const x = 268 + i * 128, y = 608, sel = this.sel.includes(i) || this.botSel.includes(i);
-      chip(x, y, 112, 76, fmt(f), {hv: live && (this.phase === 'p_pick' || this.phase === 'p_cell') && over(x, y, 112, 76), sel});
-      if(live && (this.phase === 'p_pick' || this.phase === 'p_cell')) hit(x, y, 112, 76, () => this.pickChip(i)); });
+    if(this.grp){ T('UN NOMBRE', this.chipX(1) + 55, 584, {s: 15, w: 800, c: 'rgba(255,240,210,.85)', ls: 3}); T('×  UN MULTIPLICATEUR', this.chipX(4) + 55, 584, {s: 15, w: 800, c: 'rgba(255,240,210,.85)', ls: 3}); }
+    else T('LES FACTEURS', 650, 584, {s: 15, w: 800, c: 'rgba(255,240,210,.8)', ls: 4});
+    this.F.forEach((f, i) => { const x = this.chipX(i), y = 602, w = this.grp ? 110 : 112, sel = this.sel.includes(i) || this.botSel.includes(i);
+      chip(x, y, w, 70, fmt(f), {hv: live && (this.phase === 'p_pick' || this.phase === 'p_cell') && over(x, y, w, 70), sel});
+      if(live && (this.phase === 'p_pick' || this.phase === 'p_cell')) hit(x, y, w, 70, () => this.pickChip(i)); });
     /* panneau joueur */
+    ctx.save(); ctx.translate(0, 24);
     glass(30, 100, 350, 420, {fill: 'rgba(10,8,30,.78)', glow: 'rgba(124,247,255,.5)'});
     token(80, 150, 26, 1); T('TOI', 120, 150, {s: 28, w: 800, f: FD, a: 'left', c: '#7cf7ff'}); T(this.wins[0] + ' victoire' + (this.wins[0] > 1 ? 's' : ''), 360, 150, {s: 18, w: 600, a: 'right', c: '#fff'});
     token(80, 206, 26, 2); T('BIP', 120, 206, {s: 28, w: 800, f: FD, a: 'left', c: '#ffb627'}); T(this.wins[1] + ' victoire' + (this.wins[1] > 1 ? 's' : ''), 360, 206, {s: 18, w: 600, a: 'right', c: '#fff'});
     ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(50, 240, 310, 2);
     let msg = '', big = '';
-    if(this.phase === 'p_pick'){ msg = this.sel.length ? 'Choisis le 2e facteur' : 'À toi ! Choisis 2 facteurs'; big = this.sel.length ? fmt(this.F[this.sel[0]]) + ' × …' : '… × …'; }
+    if(this.phase === 'p_pick'){ msg = this.grp ? (this.sel.length ? (this.grp[this.sel[0]] ? 'Choisis maintenant un nombre' : 'Choisis maintenant un multiplicateur') : 'À toi ! Choisis un nombre et un multiplicateur') : (this.sel.length ? 'Choisis le 2e facteur' : 'À toi ! Choisis 2 facteurs');
+      big = this.sel.length ? (this.grp && this.grp[this.sel[0]] ? '… × ' + fmt(this.F[this.sel[0]]) : fmt(this.F[this.sel[0]]) + ' × …') : '… × …'; }
     else if(this.phase === 'p_cell'){ msg = 'Calcule, puis clique sur la case du produit'; big = fmt(this.F[this.sel[0]]) + ' × ' + fmt(this.F[this.sel[1]]) + ' = ?'; }
     else if(this.phase === 'bot'){ msg = 'BIP réfléchit…'; big = ''; }
     else if(this.phase === 'over'){ msg = this.win ? (this.win.who === 1 ? 'Tu as gagné ce match !' : 'BIP gagne ce match') : 'Match nul'; }
     wrap(msg, 300, 22, 600).forEach((l, i) => T(l, 205, 290 + i * 30, {s: 22, w: 600, c: '#fff'}));
     if(big) T(big, 205, 420, {s: fitS(big, 40, 310, 800, FD), w: 800, f: FD, c: '#ffe066', glow: '#ff7a18', gb: 12});
+    ctx.restore();
     /* robot */
     drawBot(1085, 300, this.t, this.mood, this.phase === 'p_cell' ? -1 : 0);
     if(this.botSay) bubble(1060, 140, this.botSay);
@@ -1560,150 +1693,148 @@ GAMES.morpion = class extends Game {
 };
 
 /* ------------------------------------------------------------------ */
-const P4 = {N: 6, cs: 82, x0: 360, y0: 92};
+/* PUISSANCE 4 DU CALCUL : un nombre par ligne, un nombre par colonne.
+   On choisit une colonne, le jeton tombe dans la case libre la plus basse : il faut calculer
+   « nombre de la ligne × nombre de la colonne ». Juste : le jeton est posé. Faux : il n'est pas posé. */
+const P4 = {R: 5, C: 6, cs: 84, x0: 410, y0: 176};
 GAMES.p4 = class extends Game {
   static ID = 'p4';
   static icon(x, y, t){
-    ctx.save(); ctx.fillStyle = '#123a8a'; rr(x - 64, y - 64, 128, 128, 12); ctx.fill();
-    for(let i = 0; i < 16; i++){ const cx = x - 45 + (i % 4) * 30, cy = y - 45 + Math.floor(i / 4) * 30; ctx.fillStyle = '#0b1838'; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, 7); ctx.fill(); }
-    [[0, 1], [5, 1], [10, 1], [6, 2], [3, 2], [15, 1]].forEach(([i, w], k) => { if((t * 1.6) % 7 > k) token(x - 45 + (i % 4) * 30, y - 45 + Math.floor(i / 4) * 30, 11, w); });
+    ctx.save(); ctx.fillStyle = '#123a8a'; rr(x - 60, y - 48, 120, 104, 12); ctx.fill();
+    for(let i = 0; i < 20; i++){ const cx = x - 42 + (i % 5) * 21, cy = y - 30 + Math.floor(i / 5) * 22; ctx.fillStyle = '#0b1838'; ctx.beginPath(); ctx.arc(cx, cy, 8, 0, 7); ctx.fill(); }
+    [[15, 1], [16, 2], [10, 1], [17, 1], [11, 2], [18, 1]].forEach(([i, w], k) => { if((t * 1.6) % 7 > k) token(x - 42 + (i % 5) * 21, y - 30 + Math.floor(i / 5) * 22, 8, w); });
+    T('× 10', x - 38, y - 60, {s: 11, w: 800, c: '#ffe066'}); T('2,5', x - 70 + 8, y - 30, {s: 10, w: 800, c: '#ffe066', a: 'left'});
     ctx.restore();
   }
-  constructor(lv){ super(lv); this.dur = 240; this.time = this.dur; this.newMatch(); }
+  constructor(lv){ super(lv); this.pad = new Pad(8); this.newMatch(); }
+  progTxt(){ return 'une partie contre BIP'; }
   newMatch(){
-    const L = Math.min(3, this.level);
-    const sets = [['0,2', '0,5', '0,8', '3', '4', '5', '6', '7'], ['0,2', '0,5', '1,5', '2,5', '4', '5', '6', '7'], ['0,1', '0,3', '0,8', '2,5', '3', '4', '5', '7']];
-    this.F = sets[L - 1].map(dc);
-    const pr = []; for(let i = 0; i < 8; i++) for(let j = i; j < 8; j++) pr.push(mulD(this.F[i], this.F[j]));
-    pr.sort((a, b) => cmpD(a, b));
-    this.cells = pr.map(v => ({v, who: 0, drop: 0}));
-    this.clips = [null, null]; this.selClip = 0; this.phase = 'p_place'; this.pt = 0; this.mood = 'idle'; this.botSay = ''; this.win = null; this.endT = 0; this.moved = false;
+    /* 1 : × 10, 100, 1 000 et × 0,1, 0,01, 0,001 · 2 : décimal × entier · 3 : décimal × décimal */
+    const L = this.level, rows = [];
+    let cols;
+    if(L === 1) cols = shuf([[10, 0], [100, 0], [1000, 0], [1, 1], [1, 2], [1, 3]]);
+    else if(L === 2) cols = shuf([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 6).map(n => [n, 0]);
+    else cols = shuf(['0,2', '0,5', '1,5', '2,5', '0,3', '0,4', '1,2', '0,8']).slice(0, 6).map(dc);
+    const forms = L === 1 ? [() => [ri(11, 99), 1], () => [ri(101, 999), 2], () => [ri(1, 9), 1], () => [ri(2, 99), 0], () => [ri(11, 99), 2]]
+                : L === 2 ? [() => [ri(2, 99), 1], () => [ri(2, 99), 1], () => [ri(11, 99), 2]]
+                : [() => [ri(2, 49), 1], () => [ri(11, 99), 1]];
+    while(rows.length < P4.R){ const f = pick(forms)(); if(f[1] && f[0] % 10 === 0) continue; const v = nrm(f); if(!rows.some(r => same(r, v))) rows.push(v); }
+    this.rows = rows; this.cols = cols.map(nrm);
+    this.who = Array.from({length: P4.R}, () => Array(P4.C).fill(0));
+    this.drops = []; this.phase = 'p_col'; this.pt = 0; this.mood = 'idle'; this.botSay = ''; this.win = null; this.endT = 0; this.sel = null; this.pad.v = ''; this.hoverC = null;
   }
-  prod(){ return this.clips[0] == null || this.clips[1] == null ? null : mulD(this.F[this.clips[0]], this.F[this.clips[1]]); }
-  free(p){ return this.cells.findIndex(c => !c.who && same(c.v, p)); }
-  pickFactor(i){
-    if(this.state !== 'play') return;
-    if(this.phase === 'p_place'){
-      if(this.clips[0] == null){ this.clips[0] = i; SFX.select(); return; }
-      this.clips[1] = i; SFX.select(); this.toCell(); return;
-    }
-    if(this.phase === 'p_move'){
-      if(this.clips[this.selClip] === i){ SFX.ko(); banner('Tu dois déplacer le trombone sur un AUTRE facteur.', false, 2.2); return; }
-      this.clips[this.selClip] = i; SFX.select(); this.toCell();
-    }
+  low(c){ for(let r = P4.R - 1; r >= 0; r--) if(!this.who[r][c]) return r; return -1; }
+  calc(r, c){ return mulD(this.rows[r], this.cols[c]); }
+  calcTxt(r, c){ return fmt(this.rows[r]) + ' × ' + fmt(this.cols[c]); }
+  chooseCol(c){
+    if(this.phase !== 'p_col' && this.phase !== 'p_ans' || this.state !== 'play') return;
+    const r = this.low(c); if(r < 0){ SFX.ko(); banner('Cette colonne est pleine !', false, 1.6); return; }
+    this.sel = [r, c]; this.phase = 'p_ans'; this.pad.v = ''; SFX.select();
   }
-  toCell(){
-    const p = this.prod();
-    if(this.free(p) < 0){ this.wrong(`${fmt(this.F[this.clips[0]])} × ${fmt(this.F[this.clips[1]])} = ${fmt(p)} : cette case est déjà prise. Tu passes ton tour !`, 3.6); this.after(1); return; }
-    this.phase = 'p_cell';
+  answer(){
+    if(this.phase !== 'p_ans' || this.state !== 'play') return;
+    const v = parseIn(this.pad.v); if(!v){ this.pad.err = .4; return; }
+    const [r, c] = this.sel, good = this.calc(r, c), [cx, cy] = this.cellXY(r, c);
+    if(same(v, good)){ this.place(r, c, 1); this.right(cx, cy - 40, 100); }
+    else this.wrong(`${this.calcTxt(r, c)} = ${fmt(good)} (et non ${fmt(v)}). Ton jeton n’est pas posé : c’est au tour de BIP.`, 4);
+    this.sel = null; this.pad.v = ''; this.after(1);
   }
-  pickCell(i){
-    if(this.phase !== 'p_cell' || this.state !== 'play') return;
-    const c = this.cells[i]; if(c.who) return;
-    const p = this.prod(), [cx, cy] = this.cellXY(i);
-    if(same(c.v, p)){ c.who = 1; c.drop = 0; SFX.drop(); this.right(cx, cy - 40, 100); burst(cx, cy, {n: 24, cols: ['#7cf7ff', '#fff']}); }
-    else this.wrong(`${fmt(this.F[this.clips[0]])} × ${fmt(this.F[this.clips[1]])} = ${fmt(p)}, et non ${fmt(c.v)}. Tu passes ton tour !`, 3.8);
-    this.after(1);
+  place(r, c, w){ this.who[r][c] = w; this.drops.push({r, c, w, t: 0}); SFX.drop(); }
+  win4(w){
+    const R = P4.R, C = P4.C, D = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    for(let r = 0; r < R; r++) for(let c = 0; c < C; c++) for(const [dr, dc2] of D){ const L = [];
+      for(let i = 0; i < 4; i++){ const a = r + dr * i, b = c + dc2 * i; if(a < 0 || a >= R || b < 0 || b >= C || this.who[a][b] !== w) break; L.push([a, b]); }
+      if(L.length === 4) return L; }
+    return null;
   }
   after(who){
-    const w = winner(this.cells, 4);
-    if(w || this.cells.every(c => c.who)){ this.win = w; this.phase = 'over'; this.endT = 0;
-      if(w && w.who === 1){ this.score += 500 * this.mult; pop(640, 300, 'PUISSANCE 4 ! +' + 500 * this.mult, '#ffe066', 46); SFX.win(); confetti(640, 250, 160); this.mood = 'sad'; }
-      else if(w){ this.mood = 'happy'; SFX.ko(); banner('BIP a aligné 4 jetons. Nouvelle partie !', false, 2.6); }
+    const w1 = this.win4(1), w2 = this.win4(2), full = this.who.every(row => row.every(v => v));
+    if(w1 || w2 || full){ this.win = w1 ? {who: 1, L: w1} : w2 ? {who: 2, L: w2} : null; this.phase = 'over'; this.endT = 0;
+      if(w1){ this.score += 500 * this.mult; pop(640, 300, 'PUISSANCE 4 ! +' + 500 * this.mult, '#ffe066', 46); SFX.win(); confetti(640, 250, 160); this.mood = 'sad'; }
+      else if(w2){ this.mood = 'happy'; SFX.ko(); banner('BIP a aligné 4 jetons !', false, 2.6); }
       return; }
-    if(who === 1){ this.phase = 'bot'; this.pt = 0; this.planBot(); }
-    else { this.phase = 'p_move'; this.mood = 'idle'; }
+    if(who === 1){ this.phase = 'bot'; this.pt = 0; this.planBot(); } else { this.phase = 'p_col'; this.mood = 'idle'; }
   }
-  /* coups possibles pour quelqu'un qui joue à partir des trombones c */
-  moves(c){ const M = []; [0, 1].forEach(k => { for(let f = 0; f < 8; f++){ if(f === c[k]) continue; const nc = c.slice(); nc[k] = f; const p = mulD(this.F[nc[0]], this.F[nc[1]]), cell = this.free(p); M.push({k, f, nc, cell}); } }); return M; }
-  wins(cell, who){ this.cells[cell].who = who; const w = winner(this.cells, 4); this.cells[cell].who = 0; return !!w; }
   planBot(){
-    const L = Math.min(3, this.level), M = this.moves(this.clips);
-    const val = (m) => {
-      if(m.cell < 0) return -2000 + Math.random();
-      let s = 0;
-      if(this.wins(m.cell, 2)) s += 10000;
-      if(this.wins(m.cell, 1)) s += 3000;
-      this.cells[m.cell].who = 2;
-      /* ce que le joueur pourra faire ensuite */
-      const opp = this.moves(m.nc).filter(o => o.cell >= 0);
-      if(opp.some(o => this.wins(o.cell, 1))) s -= 6000;
-      this.cells[m.cell].who = 0;
-      /* potentiel : jetons alignés autour */
-      for(const Lg of lineK(this.cells, 0, 4)) if(Lg.includes(m.cell)){ const ws = Lg.map(i => this.cells[i].who); if(!ws.includes(1)) s += 4 * ws.filter(v => v === 2).length + 1; if(!ws.includes(2)) s += 2 * ws.filter(v => v === 1).length; }
-      return s + Math.random() * 3;
-    };
-    M.forEach(m => m.s = val(m)); M.sort((a, b) => b.s - a.s);
-    const valid = M.filter(m => m.cell >= 0);
-    this.botMove = valid.length ? (Math.random() < [.35, .15, .03][L - 1] ? pick(valid) : valid[0]) : M[0];
+    const L = this.level, opts = [];
+    for(let c = 0; c < P4.C; c++){ const r = this.low(c); if(r < 0) continue;
+      let s = [0, 2, 4, 5, 4, 2][c] + Math.random() * 3;
+      this.who[r][c] = 2; if(this.win4(2)) s += 1000; this.who[r][c] = 1; if(this.win4(1)) s += 500; this.who[r][c] = 0;
+      if(r > 0){ this.who[r][c] = 2; this.who[r - 1][c] = 1; if(this.win4(1)) s -= 300; this.who[r - 1][c] = 0; this.who[r][c] = 0; }
+      opts.push({r, c, s}); }
+    opts.sort((a, b) => b.s - a.s);
+    this.botMove = Math.random() < [.4, .25, .1][L - 1] ? pick(opts) : opts[0];
+    this.botOk = Math.random() > [.3, .2, .12][L - 1];        /* BIP se trompe parfois dans son calcul */
     this.mood = 'think';
   }
-  onKey(k){ if(this.state === 'intro' && (k === 'Enter' || k === ' ')) this.play(); }
+  onKey(k){
+    if(this.state === 'intro' && (k === 'Enter' || k === ' ')) return this.play();
+    if(this.state !== 'play') return;
+    if(this.phase === 'p_col' || this.phase === 'p_ans'){ if(/^[1-6]$/.test(k) && this.phase === 'p_col'){ this.chooseCol(+k - 1); return; } }
+    if(this.phase === 'p_ans'){ if(k === 'Enter') this.answer(); else if(k === 'Escape'){ this.phase = 'p_col'; this.sel = null; } else this.pad.key(k); }
+  }
   tick(dt){
-    this.pt += dt; this.cells.forEach(c => { if(c.who) c.drop = Math.min(1, c.drop + dt * 1.8); });
+    this.pt += dt; this.drops.forEach(d => d.t = Math.min(1, d.t + dt * 2.2));
     if(this.phase === 'bot'){
       const m = this.botMove;
-      if(this.pt > 1 && !this.moved){ this.moved = true; this.clips = m.nc; SFX.select(); }
-      if(this.pt > 1.5) this.botSay = `${fmt(this.F[this.clips[0]])} × ${fmt(this.F[this.clips[1]])} = ${fmt(this.prod())}`;
-      if(this.pt > 2.6){ this.moved = false; this.botSay = '';
-        if(m.cell >= 0){ const c = this.cells[m.cell]; c.who = 2; c.drop = 0; SFX.drop(); const [cx, cy] = this.cellXY(m.cell); burst(cx, cy, {n: 20, cols: ['#ffb627', '#fff']}); }
-        this.after(2); }
+      if(this.pt > 1.6 && !this.botSay){ const good = this.calc(m.r, m.c), ans = this.botOk ? good : pick([shiftD(good, 1), shiftD(good, -1), addD(good, [1, decs(good)])]);
+        this.botAns = ans; this.botSay = `${this.calcTxt(m.r, m.c)} = ${fmt(ans)}`; }
+      if(this.pt > 2.9){ if(this.botOk) this.place(m.r, m.c, 2); else { banner(`BIP s’est trompé : ${this.calcTxt(m.r, m.c)} = ${fmt(this.calc(m.r, m.c))}. Son jeton n’est pas posé !`, true, 3.2); this.mood = 'sad'; }
+        this.botSay = ''; this.after(2); }
     }
-    if(this.phase === 'over'){ this.endT += dt; if(this.endT > 3.2) this.newMatch(); }
+    if(this.phase === 'over'){ this.endT += dt; if(this.endT > 3.2){ this.winFlag = !(this.win && this.win.who === 2); this.finish(); } }
   }
-  cellXY(i){ return [P4.x0 + (i % 6) * P4.cs + P4.cs / 2, P4.y0 + Math.floor(i / 6) * P4.cs + P4.cs / 2]; }
+  cellXY(r, c){ return [P4.x0 + c * P4.cs + P4.cs / 2, P4.y0 + r * P4.cs + P4.cs / 2]; }
   drawScene(){
     ctx.drawImage(woodBG(), 0, 0);
-    const live = this.state === 'play', N = P4.N, cs = P4.cs, bx = P4.x0 - 20, by = P4.y0 - 20, bw = N * cs + 40;
-    /* plateau bleu */
-    ctx.save(); rr(bx + 8, by + 10, bw, bw, 26); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill();
-    rr(bx, by, bw, bw, 26); ctx.fillStyle = grad(by, by + bw, ['#2f6fe0', '#1a47a8', '#123382']); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#6fa0ff'; ctx.stroke();
-    rr(bx + 10, by + 8, bw - 20, 30, 14); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); ctx.restore();
-    const p = this.phase === 'p_cell' ? this.prod() : null;
-    this.cells.forEach((c, i) => {
-      const [cx, cy] = this.cellXY(i), r = cs * .43, hv = live && this.phase === 'p_cell' && !c.who && Math.hypot(G.mx - cx, G.my - cy) < r;
-      const inWin = this.win && this.win.L.includes(i);
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = hv ? '#fffbe6' : '#eef3ff'; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,20,60,.35)'; ctx.stroke();
-      const lab = fmt(c.v); T(lab, cx, cy + 1, {s: fitS(lab, 24, r * 1.8, 700), w: 700, c: '#13213f'});
-      if(c.who){ const k = c.drop < 1 ? c.drop : 1, yy = cy - (1 - easeOut(k)) * (cy - by + 40) + (k < 1 ? 0 : 0); token(cx, Math.min(cy, yy), r * .96, c.who); }
-      if(inWin){ ctx.save(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffe066'; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, 7); ctx.stroke(); ctx.restore(); }
-      if(live && this.phase === 'p_cell' && !c.who) hit(cx - r, cy - r, 2 * r, 2 * r, () => this.pickCell(i));
-    });
-    /* bande des facteurs + trombones */
-    const fy = by + bw + 22, fw = 64, fg = 8, fx0 = P4.x0 + (N * cs - (8 * fw + 7 * fg)) / 2;
-    this.F.forEach((f, i) => { const x = fx0 + i * (fw + fg), canPick = live && (this.phase === 'p_place' || this.phase === 'p_move');
-      chip(x, fy, fw, 56, fmt(f), {hv: canPick && over(x, fy, fw, 56), sel: this.clips.includes(i)});
-      if(canPick) hit(x, fy - 6, fw, 70, () => this.pickFactor(i)); });
-    [0, 1].forEach(k => { const f = this.clips[k]; if(f == null) return; const x = fx0 + f * (fw + fg) + fw / 2 + (this.clips[0] === this.clips[1] ? (k ? 14 : -14) : 0);
-      const sel = this.phase === 'p_move' && this.selClip === k, y = fy + 6 + Math.sin(this.t * 4 + k) * (sel ? 3 : 0);
-      ctx.save(); ctx.translate(x, y); ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = sel ? '#ffe066' : '#d9dde8';
-      if(sel){ ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 14; }
-      ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(-6, -26); ctx.arc(0, -26, 6, Math.PI, 0); ctx.lineTo(6, 4); ctx.arc(1, 4, 5, 0, Math.PI); ctx.lineTo(-4, -18); ctx.stroke(); ctx.restore();
-      T(k ? 'B' : 'A', x, fy - 30, {s: 15, w: 800, c: sel ? '#ffe066' : '#fff'});
-    });
-    /* panneau joueur */
-    glass(24, 100, 300, 460, {fill: 'rgba(10,8,30,.8)', glow: 'rgba(255,79,129,.5)'});
-    token(66, 142, 22, 1); T('TOI', 100, 142, {s: 26, w: 800, f: FD, a: 'left', c: '#7cf7ff'});
-    token(206, 142, 22, 2); T('BIP', 240, 142, {s: 26, w: 800, f: FD, a: 'left', c: '#ffb627'});
-    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(44, 176, 260, 2);
-    let msg = '';
-    if(this.phase === 'p_place') msg = this.clips[0] == null ? 'Pose le trombone A sous un facteur.' : 'Pose le trombone B sous un facteur.';
-    else if(this.phase === 'p_move') msg = 'Choisis un trombone (A ou B), puis déplace-le sous un autre facteur.';
-    else if(this.phase === 'p_cell') msg = 'Calcule le produit, puis clique sur sa case.';
-    else if(this.phase === 'bot') msg = 'BIP déplace un trombone…';
-    else if(this.phase === 'over') msg = this.win ? (this.win.who === 1 ? 'PUISSANCE 4 ! Bravo !' : 'BIP a gagné. Nouvelle partie !') : 'Plateau plein : match nul.';
-    wrap(msg, 260, 21, 600).forEach((l, i) => T(l, 174, 214 + i * 29, {s: 21, w: 600, c: '#fff'}));
-    const pp = this.prod();
-    if(pp && (this.phase === 'p_cell' || this.phase === 'bot')){ const s = fmt(this.F[this.clips[0]]) + ' × ' + fmt(this.F[this.clips[1]]) + (this.phase === 'p_cell' ? ' = ?' : '');
-      T(s, 174, 352, {s: fitS(s, 36, 270, 800, FD), w: 800, f: FD, c: '#ffe066', glow: '#ff7a18', gb: 12}); }
-    if(this.phase === 'p_move'){
-      [0, 1].forEach(k => { const x = 50 + k * 132; button(x, 410, 116, 64, 'Trombone ' + (k ? 'B' : 'A'), () => { this.selClip = k; }, {s: 17, c: this.selClip === k ? '#ffe066' : '#5a4bd6', c2: this.selClip === k ? '#ffb627' : '#3b2fa8', tc: this.selClip === k ? '#3a2000' : '#fff'}); });
-      if(live) [0, 1].forEach(k => { const f = this.clips[k], x = fx0 + f * (fw + fg) + fw / 2 + (this.clips[0] === this.clips[1] ? (k ? 14 : -14) : 0); hit(x - 18, fy - 44, 36, 40, () => { this.selClip = k; SFX.click(); }); });
+    const live = this.state === 'play', R = P4.R, C = P4.C, cs = P4.cs, bx = P4.x0 - 16, by = P4.y0 - 16, bw = C * cs + 32, bh = R * cs + 32;
+    const pickable = live && (this.phase === 'p_col' || this.phase === 'p_ans');
+    /* nombres des colonnes (en haut) */
+    this.cols.forEach((v, c) => { const [cx] = this.cellXY(0, c), x = cx - 38, y = 96, hv = pickable && over(x, y - 4, 76, cs * R + 100);
+      const sel = this.sel && this.sel[1] === c;
+      chip(x, y, 76, 50, fmt(v), {hv, sel}); });
+    T('×', P4.x0 - 50, 121, {s: 30, w: 800, c: '#ffe066'});
+    /* plateau */
+    ctx.save(); rr(bx + 8, by + 10, bw, bh, 24); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill();
+    rr(bx, by, bw, bh, 24); ctx.fillStyle = grad(by, by + bh, ['#2f6fe0', '#1a47a8', '#123382']); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#6fa0ff'; ctx.stroke(); ctx.restore();
+    /* colonne survolée / choisie */
+    for(let c = 0; c < C; c++){ const [cx] = this.cellXY(0, c), hv = pickable && over(cx - cs / 2, 92, cs, cs * R + 110);
+      if(hv || (this.sel && this.sel[1] === c)){ ctx.fillStyle = 'rgba(255,224,102,.16)'; ctx.fillRect(cx - cs / 2 + 4, by + 6, cs - 8, bh - 12); }
+      if(pickable) hit(cx - cs / 2, 92, cs, cs * R + 110, () => this.chooseCol(c)); }
+    for(let r = 0; r < R; r++) for(let c = 0; c < C; c++){
+      const [cx, cy] = this.cellXY(r, c), tgt = this.sel && this.sel[0] === r && this.sel[1] === c, bot = this.phase === 'bot' && this.botMove && this.botMove.r === r && this.botMove.c === c && this.pt > .8;
+      ctx.beginPath(); ctx.arc(cx, cy, cs * .4, 0, 7); ctx.fillStyle = tgt ? '#fff6c8' : bot ? '#ffe2c4' : '#0d1f4d'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = tgt ? '#ffe066' : 'rgba(0,10,40,.6)'; ctx.stroke();
+      if(tgt){ T('?', cx, cy + 2, {s: 34, w: 800, c: '#1d2340'}); }
+      if(bot){ T('?', cx, cy + 2, {s: 34, w: 800, c: '#a63a00'}); }
     }
-    T('Aligne 4 jetons : en ligne, en', 174, 512, {s: 15, w: 500, c: 'rgba(255,255,255,.7)'}); T('colonne ou en diagonale.', 174, 532, {s: 15, w: 500, c: 'rgba(255,255,255,.7)'});
-    drawBot(1110, 320, this.t, this.mood, this.phase === 'p_cell' ? -1 : 0);
-    if(this.botSay) bubble(1090, 160, this.botSay);
+    this.drops.forEach(d => { const [cx, cy] = this.cellXY(d.r, d.c), y0 = by - 30, k = d.t, yy = k < 1 ? y0 + (cy - y0) * easeIn(Math.min(1, k * 1.25)) : cy;
+      const bounce = k >= .8 ? Math.sin((k - .8) / .2 * Math.PI) * 8 : 0; token(cx, Math.min(cy, yy) - bounce, cs * .38, d.w);
+      if(this.win && this.win.L.some(([a, b]) => a === d.r && b === d.c)){ ctx.save(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffe066'; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(cx, cy, cs * .42, 0, 7); ctx.stroke(); ctx.restore(); } });
+    /* nombres des lignes (à gauche) */
+    this.rows.forEach((v, r) => { const [, cy] = this.cellXY(r, 0), sel = this.sel && this.sel[0] === r; chip(P4.x0 - 106, cy - 25, 84, 50, fmt(v), {sel}); });
+    /* panneau de gauche : joueurs */
+    glass(20, 96, 260, 300, {fill: 'rgba(10,8,30,.8)', glow: 'rgba(255,79,129,.5)'});
+    token(58, 136, 20, 1); T('TOI', 88, 136, {s: 24, w: 800, f: FD, a: 'left', c: '#7cf7ff'});
+    token(178, 136, 20, 2); T('BIP', 208, 136, {s: 24, w: 800, f: FD, a: 'left', c: '#ffb627'});
+    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(38, 166, 224, 2);
+    let msg = '';
+    if(this.phase === 'p_col') msg = 'À toi ! Choisis une colonne : ton jeton tombera dans la case libre la plus basse.';
+    else if(this.phase === 'p_ans') msg = 'Calcule : nombre de la ligne × nombre de la colonne.';
+    else if(this.phase === 'bot') msg = 'BIP choisit une colonne et calcule…';
+    else if(this.phase === 'over') msg = this.win ? (this.win.who === 1 ? 'PUISSANCE 4 ! Bravo !' : 'BIP a gagné.') : 'Grille pleine : match nul.';
+    wrap(msg, 224, 19, 600).forEach((l, i) => T(l, 150, 200 + i * 27, {s: 19, w: 600, c: '#fff'}));
+    T('Juste : le jeton est posé.', 150, 346, {s: 14, w: 500, c: 'rgba(255,255,255,.7)'}); T('Faux : il n’est pas posé !', 150, 368, {s: 14, w: 500, c: 'rgba(255,255,255,.7)'});
+    ctx.save(); ctx.translate(150, 560); ctx.scale(.8, .8); drawBot(0, 0, this.t, this.mood, 1); ctx.restore();
+    if(this.botSay) bubble(220, 430, this.botSay);
+    /* pavé à droite */
+    glass(950, 96, 300, 600, {fill: 'rgba(10,8,30,.8)', glow: 'rgba(124,247,255,.4)'});
+    if(this.phase === 'p_ans'){ const [r, c] = this.sel, q = this.calcTxt(r, c) + ' =';
+      T(q, 1100, 132, {s: fitS(q, 30, 270, 800, FD), w: 800, f: FD, c: '#ffe066', glow: '#ff7a18', gb: 10}); }
+    else T(this.phase === 'bot' ? 'Au tour de BIP' : 'Choisis une colonne', 1100, 132, {s: 22, w: 700, c: 'rgba(255,255,255,.7)'});
+    this.pad.screen(966, 160, 268, 66, {s: 36});
+    if(this.phase === 'p_ans' && live) this.pad.draw(966, 240, 268, () => this.answer(), {kh: 66});
+    else { ctx.save(); ctx.globalAlpha = .3; this.pad.draw(966, 240, 268, () => {}, {kh: 66}); ctx.restore(); G.hits = G.hits.filter(h => h.x < 950 || h.y < 80); }
   }
 };
 /* =====================================================================
