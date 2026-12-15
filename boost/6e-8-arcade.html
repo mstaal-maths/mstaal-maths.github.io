@@ -317,8 +317,11 @@ const prog = id => (SAVE.prog[id] = SAVE.prog[id] || {max: 1, st: {}});
 const nLv = id => INFO[id].lv.length;
 const spc = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 /* points : record de chaque niveau ; total d'un jeu = somme de ses records ; total de l'arcade = somme des jeux */
-function gamePts(id, live){ const P = prog(id), b = Object.assign({}, P.pts || {}); if(live && live.id === id) b[live.level] = Math.max(b[live.level] || 0, live.score); return Object.values(b).reduce((a, v) => a + v, 0); }
-const totalPts = live => ORDER.reduce((a, id) => a + gamePts(id, live), 0);
+/* points cumulés : chaque bonne réponse ajoute ses points au jeu et au total de l'arcade (concours de points) */
+SAVE.gp = SAVE.gp || {}; SAVE.total = SAVE.total || 0;
+function addPts(id, v){ SAVE.gp[id] = (SAVE.gp[id] || 0) + v; SAVE.total += v; G.ptsPulse = 1; store(); }
+function gamePts(id){ return SAVE.gp[id] || 0; }
+const totalPts = () => SAVE.total || 0;
 function setScene(s){ G.scene = s; G.banner = null; G.trans = 1; PS.length = 0; FTX.length = 0; if(s.enter) s.enter(); }
 function startGame(id, lv, quick){ RUN.idx = ORDER.indexOf(id); const g = new GAMES[id](clamp(lv || prog(id).max, 1, nLv(id))); g.quick = !!quick; setScene(g); }
 function nextGame(){ RUN.idx = (RUN.idx + 1) % ORDER.length; startGame(ORDER[RUN.idx]); }
@@ -350,7 +353,7 @@ class Game {
   }
   play(){ if(this.state !== 'intro') return; this.state = 'play'; this.st = 0; this.time = this.dur; SFX.go(); if(this.begin) this.begin(); }
   right(x, y, base = 100){
-    this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo); const p = Math.round(base * (1 + .5 * (this.level - 1)) / 10) * 10 * this.mult; this.score += p; this.good++; this.tot++;
+    this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo); const p = Math.round(base * (1 + .5 * (this.level - 1)) / 10) * 10 * this.mult; this.score += p; addPts(this.id, p); this.good++; this.tot++;
     pop(x, y, '+' + p, '#ffe066'); if(this.combo >= 3 && this.combo % 3 === 0) setTimeout(() => pop(x, y - 40, 'COMBO ×' + this.mult, '#7cf7ff', 30), 180);
     SFX.ok(); return p;
   }
@@ -361,7 +364,7 @@ class Game {
     const acc = this.tot ? this.good / this.tot : 0;
     this.success = this.winFlag != null ? this.winFlag : acc >= .5;
     this.stars = this.success ? (acc >= .95 ? 3 : acc >= .75 ? 2 : 1) : 0;
-    this.bonus = this.stars * 100 * this.level; this.score += this.bonus;
+    this.bonus = this.stars * 100 * this.level; this.score += this.bonus; if(this.bonus) addPts(this.id, this.bonus);
     const P = prog(id); P.st[this.level] = Math.max(P.st[this.level] || 0, this.stars);
     P.pts = P.pts || {}; this.oldRec = P.pts[this.level] || 0; this.levelRecord = this.score > this.oldRec; if(this.levelRecord) P.pts[this.level] = this.score;
     this.unlocked = this.success && this.level + 1 > P.max && this.level < nLv(id); if(this.unlocked) P.max = this.level + 1;
@@ -401,8 +404,10 @@ class Game {
       }
     }
     rr(W - 330, 12, 314, 66, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,214,77,.6)'; ctx.stroke();
-    coin(W - 302, 36, 14, this.t);
-    T(spc(this.score), W - 280, 37, {s: 28, w: 800, f: FD, a: 'left', c: '#ffe066'}); T('Total du jeu : ' + spc(gamePts(this.id, this)) + '  ·  Arcade : ' + spc(totalPts(this)), W - 316, 65, {s: 12, w: 600, a: 'left', c: 'rgba(255,240,200,.85)'});
+    G.ptsPulse = Math.max(0, (G.ptsPulse || 0) - 1 / 30); const pz = 1 + .18 * easeOut(G.ptsPulse || 0);
+    coin(W - 302, 40, 16, this.t); T('TOTAL DE L’ARCADE', W - 280, 24, {s: 10, w: 800, a: 'left', c: 'rgba(255,240,200,.85)', ls: 2});
+    ctx.save(); ctx.translate(W - 280, 45); ctx.scale(pz, pz); T(spc(totalPts()), 0, 0, {s: 28, w: 800, f: FD, a: 'left', c: '#ffe066', glow: G.ptsPulse > 0 ? '#ffb627' : null, gb: 14}); ctx.restore();
+    T('Ce niveau : ' + spc(this.score) + '  ·  ce jeu : ' + spc(gamePts(this.id)), W - 316, 67, {s: 12, w: 600, a: 'left', c: 'rgba(255,240,200,.85)'});
     if(this.combo >= 2){ const m = this.mult, lab = m > 1 ? '×' + m + ' · série ' + this.combo : 'série ' + this.combo; rr(W - 136, 18, 112, 36, 12); ctx.fillStyle = m > 1 ? '#7cf7ff' : 'rgba(255,255,255,.15)'; ctx.fill();
       T(lab, W - 80, 37, {s: fitS(lab, 16, 104, 800, FD), w: 800, f: FD, c: m > 1 ? '#062a33' : '#fff'}); }
     ctx.restore();
