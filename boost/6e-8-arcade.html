@@ -315,6 +315,10 @@ const INTRO_T = 6.5, QUICK_T = 3.4, END_T = 8;
 SAVE.prog = SAVE.prog || {};
 const prog = id => (SAVE.prog[id] = SAVE.prog[id] || {max: 1, st: {}});
 const nLv = id => INFO[id].lv.length;
+const spc = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+/* points : record de chaque niveau ; total d'un jeu = somme de ses records ; total de l'arcade = somme des jeux */
+function gamePts(id, live){ const P = prog(id), b = Object.assign({}, P.pts || {}); if(live && live.id === id) b[live.level] = Math.max(b[live.level] || 0, live.score); return Object.values(b).reduce((a, v) => a + v, 0); }
+const totalPts = live => ORDER.reduce((a, id) => a + gamePts(id, live), 0);
 function setScene(s){ G.scene = s; G.banner = null; G.trans = 1; PS.length = 0; FTX.length = 0; if(s.enter) s.enter(); }
 function startGame(id, lv, quick){ RUN.idx = ORDER.indexOf(id); const g = new GAMES[id](clamp(lv || prog(id).max, 1, nLv(id))); g.quick = !!quick; setScene(g); }
 function nextGame(){ RUN.idx = (RUN.idx + 1) % ORDER.length; startGame(ORDER[RUN.idx]); }
@@ -346,7 +350,7 @@ class Game {
   }
   play(){ if(this.state !== 'intro') return; this.state = 'play'; this.st = 0; this.time = this.dur; SFX.go(); if(this.begin) this.begin(); }
   right(x, y, base = 100){
-    this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo); const p = base * this.mult; this.score += p; this.good++; this.tot++;
+    this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo); const p = Math.round(base * (1 + .5 * (this.level - 1)) / 10) * 10 * this.mult; this.score += p; this.good++; this.tot++;
     pop(x, y, '+' + p, '#ffe066'); if(this.combo >= 3 && this.combo % 3 === 0) setTimeout(() => pop(x, y - 40, 'COMBO ×' + this.mult, '#7cf7ff', 30), 180);
     SFX.ok(); return p;
   }
@@ -357,7 +361,9 @@ class Game {
     const acc = this.tot ? this.good / this.tot : 0;
     this.success = this.winFlag != null ? this.winFlag : acc >= .5;
     this.stars = this.success ? (acc >= .95 ? 3 : acc >= .75 ? 2 : 1) : 0;
+    this.bonus = this.stars * 100 * this.level; this.score += this.bonus;
     const P = prog(id); P.st[this.level] = Math.max(P.st[this.level] || 0, this.stars);
+    P.pts = P.pts || {}; this.oldRec = P.pts[this.level] || 0; this.levelRecord = this.score > this.oldRec; if(this.levelRecord) P.pts[this.level] = this.score;
     this.unlocked = this.success && this.level + 1 > P.max && this.level < nLv(id); if(this.unlocked) P.max = this.level + 1;
     this.gain = Math.round(this.score / 100); SAVE.coins += this.gain; store();
     if(this.success){ SFX.win(); confetti(W / 2, 200, 120); } else SFX.select();
@@ -394,11 +400,11 @@ class Game {
         hit(x, 14, pw, 50, () => { if(l !== this.level || this.state === 'end') this.goLevel(l); });
       }
     }
-    rr(W - 316, 12, 300, 54, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,214,77,.6)'; ctx.stroke();
-    coin(W - 286, 39, 15, this.t);
-    T(String(this.score).replace(/\B(?=(\d{3})+(?!\d))/g, ' '), W - 262, 40, {s: 30, w: 800, f: FD, a: 'left', c: '#ffe066'});
-    if(this.combo >= 2){ const m = this.mult; rr(W - 116, 20, 90, 38, 12); ctx.fillStyle = m > 1 ? '#7cf7ff' : 'rgba(255,255,255,.15)'; ctx.fill();
-      T('×' + m + (m > 1 ? '' : ''), W - 71, 40, {s: 22, w: 800, f: FD, c: m > 1 ? '#062a33' : '#fff'}); T('série ' + this.combo, W - 71, 72, {s: 12, w: 500, c: 'rgba(255,255,255,.8)'}); }
+    rr(W - 330, 12, 314, 66, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,214,77,.6)'; ctx.stroke();
+    coin(W - 302, 36, 14, this.t);
+    T(spc(this.score), W - 280, 37, {s: 28, w: 800, f: FD, a: 'left', c: '#ffe066'}); T('Total du jeu : ' + spc(gamePts(this.id, this)) + '  ·  Arcade : ' + spc(totalPts(this)), W - 316, 65, {s: 12, w: 600, a: 'left', c: 'rgba(255,240,200,.85)'});
+    if(this.combo >= 2){ const m = this.mult, lab = m > 1 ? '×' + m + ' · série ' + this.combo : 'série ' + this.combo; rr(W - 136, 18, 112, 36, 12); ctx.fillStyle = m > 1 ? '#7cf7ff' : 'rgba(255,255,255,.15)'; ctx.fill();
+      T(lab, W - 80, 37, {s: fitS(lab, 16, 104, 800, FD), w: 800, f: FD, c: m > 1 ? '#062a33' : '#fff'}); }
     ctx.restore();
     /* retour à la salle d'arcade */
     const hv = over(360, 18, 44, 44);
@@ -438,8 +444,10 @@ class Game {
     const acc = this.tot ? Math.round(100 * this.good / this.tot) : 0;
     let msg = ok ? (this.unlocked ? (last ? 'Tu as fini tous les niveaux de ce jeu !' : 'Le niveau ' + (this.level + 1) + ' est débloqué !') : 'Bravo !') : (this.winFlag === false ? 'BIP a gagné cette fois. On recommence ce niveau !' : 'Il faut au moins la moitié de bonnes réponses. On recommence ce niveau !');
     T(msg, W / 2, y + 252, {s: 24, w: 600, c: ok ? '#7cf7ff' : '#ffd6a0'});
-    const st = [['Réussites', this.good + ' / ' + this.tot], ['Précision', acc + ' %'], ['Points', String(this.score).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')]];
-    st.forEach((s, i) => { const x = W / 2 - 250 + i * 250; T(s[1], x, y + 312, {s: 34, w: 800, f: FD, c: i === 2 ? '#ffe066' : '#fff'}); T(s[0], x, y + 346, {s: 17, w: 500, c: 'rgba(255,255,255,.7)'}); });
+    const st = [['Réussites', this.good + ' / ' + this.tot], ['Points du niveau' + (this.bonus ? ' (dont ' + spc(this.bonus) + ' d’étoiles)' : ''), spc(Math.round(this.score * Math.min(1, this.st / 1.2)))], ['Total du jeu', spc(gamePts(this.id))]];
+    st.forEach((s, i) => { const x = W / 2 - 260 + i * 260; T(s[1], x, y + 306, {s: 34, w: 800, f: FD, c: i ? '#ffe066' : '#fff'}); T(s[0], x, y + 338, {s: fitS(s[0], 16, 240, 500), w: 500, c: 'rgba(255,255,255,.7)'}); });
+    if(this.levelRecord && this.st > 1.2) T(this.oldRec ? 'NOUVEAU RECORD DU NIVEAU ! (avant : ' + spc(this.oldRec) + ')' : 'PREMIER RECORD DU NIVEAU !', W / 2, y + 368, {s: 18, w: 800, f: FD, c: '#7cf7ff', glow: '#7cf7ff', gb: 10});
+    else if(!this.levelRecord) T('Record du niveau : ' + spc(this.oldRec) + ' points', W / 2, y + 368, {s: 16, w: 600, c: 'rgba(255,255,255,.6)'});
     const left = Math.max(0, END_T - this.st);
     if(ok){
       button(W / 2 - 330, y + 396, 300, 70, 'Rejouer ce niveau', () => startGame(this.id, this.level, true), {c: '#5a4bd6', c2: '#3b2fa8', tc: '#fff', s: 22});
@@ -579,7 +587,8 @@ class Hub {
       T(String(i + 1), x + 176, y + 34, {s: 15, w: 800, f: FD, a: 'left', c: I.c2, ls: 2});
       const ns = fitS(I.nom, 27, cw - 186, 800, FD);
       wrap(I.nom, cw - 182, ns, 800).slice(0, 2).forEach((l, j) => T(l, x + 174, y + 62 + j * 30, {s: ns, w: 800, f: FD, a: 'left', c: '#fff'}));
-      wrap(I.notion, cw - 186, 14, 500).slice(0, 2).forEach((l, j) => T(l, x + 174, y + 112 + j * 18, {s: 14, w: 500, a: 'left', c: 'rgba(255,255,255,.72)'}));
+      const nl = wrap(I.notion, cw - 186, 14, 500); T(nl[0] + (nl.length > 1 ? '…' : ''), x + 174, y + 106, {s: 14, w: 500, a: 'left', c: 'rgba(255,255,255,.72)'});
+      const gp = gamePts(id); T(spc(gp) + ' pts', x + 174, y + 128, {s: 18, w: 800, f: FD, a: 'left', c: gp ? '#ffe066' : 'rgba(255,255,255,.4)'});
       const P = prog(id), N = nLv(id), done = Object.values(P.st).reduce((a, v) => a + v, 0);
       T('Niveau ' + Math.min(P.max, N) + ' / ' + N, x + 174, y + 150, {s: 14, w: 700, a: 'left', c: '#fff'});
       starShape(x + 282, y + 149, 8, done ? '#ffd34d' : 'rgba(255,255,255,.2)', done ? '#b8770b' : null); T(done + ' / ' + 3 * N, x + 294, y + 150, {s: 14, w: 700, a: 'left', c: done ? '#ffe066' : 'rgba(255,255,255,.5)'});
@@ -593,8 +602,8 @@ class Hub {
     ctx.restore();
     T('Chaque jeu a plusieurs niveaux : réussis-en un pour débloquer le suivant, puis passe au jeu d’après', W / 2, 678, {s: 16, w: 500, c: 'rgba(255,255,255,.8)'});
     /* pièces + réglages */
-    rr(W - 230, 14, 214, 48, 16); ctx.fillStyle = 'rgba(8,6,30,.75)'; ctx.fill();
-    coin(W - 204, 38, 14, t); T(SAVE.coins + ' pièces', W - 182, 39, {s: 22, w: 800, f: FD, a: 'left', c: '#ffe066'});
+    const tp = totalPts(); rr(W - 300, 14, 284, 56, 16); ctx.fillStyle = 'rgba(8,6,30,.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,214,77,.7)'; ctx.stroke();
+    coin(W - 272, 42, 16, t); T('TOTAL DE L’ARCADE', W - 248, 28, {s: 11, w: 800, a: 'left', c: 'rgba(255,240,200,.85)', ls: 2}); T(spc(tp) + ' points', W - 248, 52, {s: 24, w: 800, f: FD, a: 'left', c: '#ffe066'});
     this.toggle(16, 14, 'Sons', SAVE.sfx, () => { SAVE.sfx = !SAVE.sfx; store(); });
     this.toggle(150, 14, 'Musique', SAVE.music, () => { SAVE.music = !SAVE.music; store(); if(SAVE.music){ AU.init(); MUS.start(); } else MUS.stop(); });
   }
