@@ -818,7 +818,15 @@ const PROD = [
   ['Banane', (x) => { x.fillStyle = grad(-20, 20, ['#fff06a', '#f2c418']); x.beginPath(); x.moveTo(-40, -14); x.quadraticCurveTo(0, 40, 40, -14); x.quadraticCurveTo(0, 18, -40, -14); x.fill(); x.fillStyle = '#6b4a1a'; x.fillRect(-44, -18, 7, 7); }],
   ['Céréales', (x) => { x.fillStyle = grad(-36, 36, ['#ffde59', '#ff8f1f']); rr(-26, -36, 52, 74, 4); x.fill(); x.fillStyle = '#d6303f'; x.fillRect(-26, -36, 52, 18); x.fillStyle = '#fff'; x.font = `800 10px ${FT}`; x.textAlign = 'center'; x.fillText('CORN', 0, -23); x.fillStyle = '#fff3c4'; x.beginPath(); x.ellipse(0, 10, 16, 11, 0, 0, 7); x.fill(); x.fillStyle = '#f2a91f'; [[-6, 8], [5, 12], [0, 4]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 4, 0, 7); x.fill(); }); }],
   ['Eau', (x) => { x.fillStyle = 'rgba(160,215,255,.9)'; rr(-14, -30, 28, 66, 9); x.fill(); x.fillStyle = '#2f7de0'; rr(-8, -42, 16, 13, 3); x.fill(); x.fillStyle = '#2f7de0'; x.fillRect(-14, -6, 28, 16); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillRect(-10, -26, 4, 54); }],
-  ['Tomates', (x) => { [[-14, 6], [14, 6], [0, -12]].forEach(([a, b]) => { x.fillStyle = grad(b - 16, b + 16, ['#ff6b5b', '#d6261b']); x.beginPath(); x.arc(a, b, 16, 0, 7); x.fill(); x.fillStyle = '#2e9b45'; x.beginPath(); x.arc(a, b - 14, 5, 0, 7); x.fill(); }); }]
+  ['Tomates', (x) => { [[-14, 6], [14, 6], [0, -12]].forEach(([a, b]) => { x.fillStyle = grad(b - 16, b + 16, ['#ff6b5b', '#d6261b']); x.beginPath(); x.arc(a, b, 16, 0, 7); x.fill(); x.fillStyle = '#2e9b45'; x.beginPath(); x.arc(a, b - 14, 5, 0, 7); x.fill(); }); }],
+  /* petits articles à moins d'1 € (pour ajuster le total) */
+  ['Bonbon', (x) => { x.fillStyle = '#ff6fa5'; x.beginPath(); x.moveTo(-14, 0); x.lineTo(-30, -12); x.lineTo(-30, 12); x.closePath(); x.fill(); x.beginPath(); x.moveTo(14, 0); x.lineTo(30, -12); x.lineTo(30, 12); x.closePath(); x.fill();
+    x.fillStyle = grad(-14, 14, ['#ff9cc4', '#e0306f']); x.beginPath(); x.ellipse(0, 0, 18, 14, 0, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(-8, -10); x.lineTo(6, 10); x.stroke(); }],
+  ['Sucette', (x) => { x.fillStyle = '#f2ead8'; rr(-3, 0, 6, 40, 3); x.fill(); x.fillStyle = '#ffd34d'; x.beginPath(); x.arc(0, -12, 20, 0, 7); x.fill();
+    x.strokeStyle = '#ff4f5f'; x.lineWidth = 5; x.beginPath(); for(let a = 0; a < 12; a += .3){ const r = a * 1.6; x.lineTo(Math.cos(a) * r, -12 + Math.sin(a) * r); } x.stroke(); }],
+  ['Chewing-gum', (x) => { x.rotate(-.1); x.fillStyle = grad(-14, 14, ['#6ee7a8', '#1f9d55']); rr(-28, -14, 56, 28, 6); x.fill(); x.fillStyle = '#ffffff'; x.fillRect(-28, -4, 56, 8); x.fillStyle = '#1f9d55'; x.font = `800 9px ${FT}`; x.textAlign = 'center'; x.fillText('GUM', 0, 3); }],
+  ['Clémentine', (x) => { x.fillStyle = grad(-20, 20, ['#ffb347', '#ff7a18']); x.beginPath(); x.arc(0, 4, 20, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.ellipse(-7, -3, 5, 7, -.5, 0, 7); x.fill();
+    x.fillStyle = '#2e9b45'; x.beginPath(); x.ellipse(7, -17, 9, 4, -.5, 0, 7); x.fill(); }]
 ];
 function drawProd(i, x, y, s = 1){ ctx.save(); ctx.translate(x, y); ctx.scale(s, s); PROD[i][1](ctx); ctx.restore(); }
 function priceTag(x, y, txt, s = 1){ ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-.05);
@@ -869,17 +877,21 @@ GAMES.caddie = class extends Game {
   }
   newClient(){
     const L = Math.min(3, this.level), n = L === 1 ? 2 : L === 2 ? ri(2, 3) : 3;
-    const idx = shuf(PROD.map((_, i) => i));
-    const price = () => L === 1 ? ri(3, 45) * 10 : ri(35, 480);
-    this.items = idx.map(i => ({p: i, c: price()}));
+    const NB = PROD.length - 4;                       /* les 4 derniers sont les petits articles */
+    const price = () => L === 1 ? ri(10, 45) * 10 : ri(100, 480);
+    const cheap = () => L === 1 ? ri(1, 9) * 10 : ri(5, 95);
+    this.items = shuf([...Array(NB).keys()]).map(i => ({p: i, c: price()}));
+    this.small = shuf([0, 1, 2, 3].map(k => NB + k)).map(i => ({p: i, c: cheap()}));
     this.need = this.items.slice(0, n);
     this.budget = this.need.reduce((s, it) => s + it.c, 0);
     this.note = this.budget < 1000 ? pick([1000, 2000]) : this.budget < 2000 ? 2000 : 5000;
     if(this.note === 1000 && this.budget > 900) this.note = 2000;
     this.cart = []; this.phase = 'shop'; this.pad.v = ''; this.payT = 0;
-    /* tapis : les bons produits + des intrus, en boucle */
-    const stream = shuf(this.items.slice(0, Math.min(this.items.length, n + 4)));
-    this.belt = stream.map((it, i) => ({...it, x: 560 + i * 150, bob: Math.random() * 6}));
+    /* tapis : les bons produits + des intrus, en boucle, avec un petit article à moins d'1 € tous les deux produits */
+    const big = shuf(this.items.slice(0, Math.min(this.items.length, n + 3))), stream = [];
+    big.forEach((it, i) => { stream.push(it); if(i % 2 === 1 && this.small.length > stream.filter(x => x.p >= NB).length) stream.push(this.small[stream.filter(x => x.p >= NB).length]); });
+    this.small.forEach(sm => { if(!stream.includes(sm)) stream.push(sm); });
+    this.belt = stream.map((it, i) => ({...it, x: 520 + i * 140, bob: Math.random() * 6}));
     this.clientIn = 0;
   }
   sum(){ return this.cart.reduce((s, it) => s + it.c, 0); }
@@ -889,7 +901,7 @@ GAMES.caddie = class extends Game {
     const slot = this.cart.length; this.cart.push(b);
     this.fly.push({it: b, x0: b.x, y0: 410, t: 0, slot});
   }
-  untake(i){ if(this.phase !== 'shop') return; const it = this.cart.splice(i, 1)[0]; const maxX = Math.max(900, ...this.belt.map(b => b.x)); this.belt.push({...it, x: maxX + 150}); SFX.click(); }
+  untake(i){ if(this.phase !== 'shop') return; const it = this.cart.splice(i, 1)[0]; const maxX = Math.max(900, ...this.belt.map(b => b.x)); this.belt.push({...it, x: maxX + 140}); SFX.click(); }
   pay(){
     if(this.phase !== 'shop' || this.state !== 'play') return;
     if(!this.cart.length){ banner('Attrape d’abord des produits sur le tapis !', false, 2); return; }
@@ -916,7 +928,7 @@ GAMES.caddie = class extends Game {
     const v = 62 + Math.min(3, this.level) * 12;
     if(this.phase === 'shop') this.belt.forEach(b => { b.x -= v * dt; });
     const out = this.belt.filter(b => b.x < 30);
-    out.forEach(b => { const maxX = Math.max(900, ...this.belt.map(c => c.x)); b.x = maxX + 150; });
+    out.forEach(b => { const maxX = Math.max(900, ...this.belt.map(c => c.x)); b.x = maxX + 140; });
     this.fly.forEach(f => f.t += dt * 2.2); this.fly = this.fly.filter(f => f.t < 1);
     if(this.phase === 'bye' && this.payT > 2.2) this.newClient();
   }
