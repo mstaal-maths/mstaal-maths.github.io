@@ -593,7 +593,7 @@ function X_bn(){   /* la mer gelée au crépuscule */
 ===================================================================== */
 const ISLES = ['jardin', 'compte', 'ascenseur', 'demitour', 'potions', 'laser', 'dojo'];
 const SECRET = 'bataille';
-const STEP = 500, FINAL = 1500;      /* paliers : on ne dépasse 500 points sur une île qu’une fois 500 points partout, etc. ; à 1 500 partout, tout est libre */
+const FREE = 3000, NEED = 500, FINAL = 1500;   /* chaque île se joue librement jusqu’à 3 000 points ; pour y rejouer, il faut 500 points sur chacune des autres îles (puis 6 000 ↔ 1 000, etc.) ; à 1 500 partout, tout est libre */
 const GAMES = {};
 const INFO = {
   jardin: {nom: 'Le jardinier', ch: 4, c: '#7ddc6a', c2: '#d8ffb0', notion: 'Aire du parallélogramme',
@@ -642,18 +642,22 @@ const totalPts = () => SAVE.total || 0;
 const isleIdx = id => ISLES.indexOf(id);
 const minPts = () => Math.min(...ISLES.map(gamePts));
 const allDone = () => minPts() >= FINAL;
-const ceilPts = () => allDone() ? Infinity : (Math.floor(minPts() / STEP) + 1) * STEP;   /* palier en cours */
-const isDone = id => ISLES.includes(id) && gamePts(id) >= ceilPts();                      /* île en attente : palier atteint */
+const minOthers = id => Math.min(...ISLES.filter(g => g !== id).map(gamePts));
+const tierOf = id => Math.floor(minOthers(id) / NEED);
+const capOf = id => allDone() || !ISLES.includes(id) ? Infinity : FREE * (tierOf(id) + 1);   /* plafond de l’île */
+const needOf = id => (tierOf(id) + 1) * NEED;                                                /* points à avoir sur les autres îles pour la rouvrir */
+const missingFor = id => ISLES.filter(g => g !== id && gamePts(g) < needOf(id));
+const isDone = id => ISLES.includes(id) && gamePts(id) >= capOf(id);                         /* île en pause */
 function isOpen(id){ if(PROF) return true; if(id === SECRET) return allDone(); return !isDone(id); }
 const secretOpen = () => PROF || allDone();
 const starsOf = id => Object.values(prog(id).st).reduce((a, b) => a + b, 0);
 function addPts(id, v){
-  const before = gamePts(id), wasAll = allDone(), c0 = ceilPts(); SAVE.gp[id] = before + v; SAVE.total += v; G.ptsPulse = 1; store();
+  const before = gamePts(id), wasAll = allDone(), paused0 = ISLES.filter(isDone); SAVE.gp[id] = before + v; SAVE.total += v; G.ptsPulse = 1; store();
   if(isleIdx(id) < 0 || PROF || wasAll) return;
-  const c1 = ceilPts();
-  if(allDone()){ G.unlock = {t: 0, id, last: true}; setTimeout(() => { SFX.win(); confetti(W / 2, 250, 140); }, 250); }
-  else if(SAVE.gp[id] >= c1){ G.unlock = {t: 0, id, ceil: c1, left: ISLES.filter(g => gamePts(g) < c1).length}; setTimeout(() => { SFX.win(); confetti(W / 2, 250, 90); }, 250); }
-  else if(c1 > c0) banner('Nouveau palier : toutes les îles s’ouvrent jusqu’à ' + spc(c1) + ' points !', true, 3.5);
+  if(allDone()){ G.unlock = {t: 0, id, last: true}; setTimeout(() => { SFX.win(); confetti(W / 2, 250, 140); }, 250); return; }
+  if(isDone(id)){ G.unlock = {t: 0, id, ceil: capOf(id), need: needOf(id), left: missingFor(id).length}; setTimeout(() => { SFX.win(); confetti(W / 2, 250, 90); }, 250); return; }
+  const back = paused0.filter(g => !isDone(g));
+  if(back.length) banner((back.length > 1 ? 'Des îles sont' : '« ' + INFO[back[0]].nom + ' » est') + ' de nouveau ouverte' + (back.length > 1 ? 's' : '') + ' !', true, 3.5);
 }
 function setScene(s){ G.scene = s; G.banner = null; G.trans = 1; PS.length = 0; FTX.length = 0; if(s.enter) s.enter(); }
 function startGame(id, lv, quick){ RUN.id = id; const g = new GAMES[id](clamp(lv || prog(id).max, 1, nLv(id))); g.quick = !!quick; setScene(g); }
@@ -666,10 +670,10 @@ function drawUnlock(dt){
   const y = 180 + (1 - easeBack(k)) * 120; ctx.globalAlpha = k;
   rr(W / 2 - 380, y, 760, 316, 28); ctx.fillStyle = u.last ? 'rgba(40,6,22,.96)' : 'rgba(10,20,48,.96)'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = u.last ? '#ff5c7a' : '#ffd34d'; ctx.stroke();
-  T(u.last ? 'TOUTES LES ÎLES ONT 1 500 POINTS !' : 'PALIER ATTEINT !', W / 2, y + 54, {s: 15, w: 800, c: u.last ? '#ff9db0' : '#ffd34d', ls: 3});
+  T(u.last ? 'TOUTES LES ÎLES ONT 1 500 POINTS !' : 'ÎLE EN PAUSE', W / 2, y + 54, {s: 15, w: 800, c: u.last ? '#ff9db0' : '#ffd34d', ls: 3});
   T(I.nom, W / 2, y + 108, {s: fitS(I.nom, 42, 700, 600, FS), w: 600, f: FS, c: '#fff'});
   T(u.last ? 'Bravo ! Toutes les îles sont libres : joue à celles que tu préfères.' : 'Tu as ' + spc(u.ceil) + ' points sur cette île. Bravo !', W / 2, y + 160, {s: 20, w: 500, c: 'rgba(255,255,255,.88)'});
-  T(u.last ? 'Retourne vite sur la carte… il se passe quelque chose au large.' : 'Pour continuer ici, gagne d’abord ' + spc(u.ceil) + ' points sur ' + (u.left > 1 ? 'les ' + u.left + ' îles qui n’y sont pas encore.' : 'la dernière île qui n’y est pas encore.'), W / 2, y + 192, {s: 17, w: 600, c: u.last ? '#ffd6de' : '#7dffcf'});
+  T(u.last ? 'Retourne vite sur la carte… il se passe quelque chose au large.' : 'Pour rejouer ici, il te faut ' + spc(u.need) + ' points sur chaque autre île (' + (u.left > 1 ? 'encore ' + u.left + ' îles).' : 'plus qu’une île !).'), W / 2, y + 192, {s: 17, w: 600, c: u.last ? '#ffd6de' : '#7dffcf'});
   button(W / 2 - 170, y + 228, 340, 64, 'Retour à la carte →', () => { G.unlock = null; toMap(); }, {s: 22});
   ctx.restore();
 }
@@ -751,8 +755,8 @@ class Game {
     gem(W - 246, 40, 13); T('MES POINTS', W - 224, 29, {s: 9.5, w: 800, a: 'left', c: 'rgba(255,236,190,.8)', ls: 1.5});
     ctx.save(); ctx.translate(W - 224, 49); ctx.scale(pz, pz); T(spc(totalPts()), 0, 0, {s: 22, w: 800, a: 'left', c: '#ffd34d'}); ctx.restore();
     if(this.combo >= 2){ const m = this.mult, lab = m > 1 ? 'SÉRIE ×' + m : 'série ' + this.combo; rr(W - 112, 26, 80, 28, 10); ctx.fillStyle = m > 1 ? '#7cf7ff' : 'rgba(255,255,255,.15)'; ctx.fill(); T(lab, W - 72, 41, {s: 12, w: 800, c: m > 1 ? '#062a33' : '#fff'}); }
-    if(i >= 0){ const gp = gamePts(this.id), cp = ceilPts(), free = cp === Infinity, k = free ? 1 : Math.min(1, gp / cp), done = !free && gp >= cp;
-      T(free ? 'Île libre : joue autant que tu veux !' : done ? '✓ Palier atteint' : 'Palier : ' + spc(gp) + ' / ' + spc(cp), W - 258, 70, {s: 11.5, w: 700, a: 'left', c: done ? '#7dffcf' : 'rgba(255,255,255,.75)'});
+    if(i >= 0){ const gp = gamePts(this.id), cp = PROF ? Infinity : capOf(this.id), free = cp === Infinity, k = free ? 1 : Math.min(1, gp / cp), done = !free && gp >= cp;
+      T(free ? 'Île libre : joue autant que tu veux !' : done ? '✓ Île en pause' : 'Cette île : ' + spc(gp) + ' / ' + spc(cp), W - 258, 70, {s: 11.5, w: 700, a: 'left', c: done ? '#7dffcf' : 'rgba(255,255,255,.75)'});
       if(!done && !free){ rr(W - 258, 78, 224, 5, 3); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill(); rr(W - 258, 78, Math.max(5, 224 * k), 5, 3); ctx.fillStyle = I.c; ctx.fill(); } }
     else T('Points × 2 sur cette île', W - 258, 72, {s: 12, w: 700, a: 'left', c: '#ff9db0'});
   }
@@ -859,13 +863,13 @@ class MapScene {
     const b = SAVE.boat < 7 ? ISLES[SAVE.boat] : SECRET; this.sel = isOpen(b) ? b : (ISLES.find(isOpen) || (secretOpen() ? SECRET : ISLES[0]));
     this.reveal = secretOpen() && !PROF && !SAVE.secretSeen ? 0 : null; if(this.reveal != null){ SAVE.secretSeen = true; store(); this.sel = SECRET; setTimeout(() => { SFX.horn(); }, 600); }
     this.clouds = Array.from({length: 5}, (_, i) => ({x: rf(-200, 1100), y: rf(60, 640), s: rf(.7, 1.3), v: rf(6, 14)})); }
-  enter(){ say('Carte de l’archipel. Choisis une île. Les points avancent par paliers de 500 : pour dépasser un palier sur une île, il faut l’atteindre sur toutes les îles.'); }
+  enter(){ say('Carte de l’archipel. Choisis une île. Chaque île se joue jusqu’à 3 000 points. Pour y rejouer ensuite, il faut 500 points sur chacune des autres îles.'); }
   update(dt){ this.t += dt; if(this.boat.k < 1) this.boat.k = Math.min(1, this.boat.k + dt / 1.3); if(this.reveal != null && this.reveal < 1) this.reveal = Math.min(1, this.reveal + dt / 4);
     if(this.going && this.boat.k >= 1){ const g = this.going; this.going = null; startGame(g); return; }
     this.clouds.forEach(c => { c.x += c.v * dt; if(c.x > 1000) c.x = -260; });
     if(Math.random() < dt * 10){ const gx = rf(0, 890), gy = rf(110, H); if(waterAt(gx, gy)) this.glints.push({x: gx, y: gy, t: 0}); } this.glints.forEach(g => g.t += dt); this.glints = this.glints.filter(g => g.t < .9); }
   onKey(k){ if(k === 'Enter' || k === ' ') this.launch(); }
-  launch(){ const id = this.sel; if(!id || this.going) return; if(!isOpen(id)){ SFX.ko(); banner('Palier atteint sur cette île : gagne d’abord ' + spc(ceilPts()) + ' points sur les autres îles !', false, 3); return; }
+  launch(){ const id = this.sel; if(!id || this.going) return; if(!isOpen(id)){ SFX.ko(); banner(id === SECRET ? 'Île secrète fermée.' : 'Île en pause : il te faut ' + spc(needOf(id)) + ' points sur chaque autre île !', false, 3); return; }
     SFX.go(); const target = id === SECRET ? 7 : isleIdx(id);
     if(target !== this.boat.to){ this.boat = {from: this.boat.to, to: target, k: 0}; SAVE.boat = target; store(); this.going = id; } else startGame(id); }
   isle(i){ return i < 7 ? MAPD.isl[i] : MAPD.sec; }
@@ -916,8 +920,8 @@ class MapScene {
     if(sel && !done){ ctx.save(); ctx.shadowColor = I.c; ctx.shadowBlur = 18; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly, 20 + Math.sin(this.t * 4) * 1.5, 0, 7); ctx.stroke(); ctx.restore(); }
     T(done ? '✓' : String(i + 1), lx, ly + 1, {s: 16, w: 800, c: '#141a30'});
     T(name, lx + 24, ly - 7, {s: 14, w: 700, a: 'left', c: '#1c2340'});
-    const cp = ceilPts();
-    if(done) T('PALIER ATTEINT · ' + spc(gp), lx + 24, ly + 10, {s: 9.5, w: 800, a: 'left', c: '#a8700a', ls: .6});
+    const cp = capOf(id);
+    if(done) T('EN PAUSE · ' + spc(gp), lx + 24, ly + 10, {s: 9.5, w: 800, a: 'left', c: '#a8700a', ls: .6});
     else if(cp === Infinity) T(spc(gp) + ' points', lx + 24, ly + 10, {s: 9.5, w: 800, a: 'left', c: '#6a7090'});
     else { const k = Math.min(1, gp / cp); rr(lx + 24, ly + 7, 64, 6, 3); ctx.fillStyle = 'rgba(30,35,64,.15)'; ctx.fill(); if(k > 0){ rr(lx + 24, ly + 7, Math.max(6, 64 * k), 6, 3); ctx.fillStyle = shade(I.c, -.15); ctx.fill(); }
       T(spc(gp) + ' / ' + spc(cp), lx + 94, ly + 10, {s: 9.5, w: 800, a: 'left', c: '#6a7090'}); }
@@ -947,13 +951,13 @@ class MapScene {
     /* objectif */
     rr(px + 14, 290, 328, 70, 14); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fill();
     if(secret){ T('LE DÉFI FINAL', px + 30, 310, {s: 10.5, w: 800, a: 'left', c: 'rgba(255,255,255,.6)', ls: 1.4}); T('Coule toute la flotte de BIP !', px + 30, 336, {s: 15, w: 700, a: 'left'}); }
-    else { const gp = gamePts(id), cp = ceilPts(), free = cp === Infinity, k = free ? 1 : Math.min(1, gp / cp), done = !free && gp >= cp;
-      T(free ? 'TOUTES LES ÎLES SONT LIBRES' : done ? 'PALIER ATTEINT ✓' : 'PROCHAIN PALIER : ' + spc(cp) + ' POINTS', px + 30, 308, {s: 10.5, w: 800, a: 'left', c: done || free ? '#7dffcf' : 'rgba(255,255,255,.6)', ls: 1.4});
-      T(free ? spc(gp) + ' points sur cette île' : done ? 'Gagne ' + spc(cp) + ' points sur les autres îles.' : spc(gp) + ' / ' + spc(cp) + ' points sur cette île', px + 30, 330, {s: 14.5, w: 700, a: 'left'});
+    else { const gp = gamePts(id), cp = capOf(id), free = cp === Infinity, k = free ? 1 : Math.min(1, gp / cp), done = !free && gp >= cp, miss = missingFor(id);
+      T(free ? 'TOUTES LES ÎLES SONT LIBRES' : done ? 'ÎLE EN PAUSE' : 'PAUSE À ' + spc(cp) + ' POINTS SUR CETTE ÎLE', px + 30, 308, {s: 10.5, w: 800, a: 'left', c: done || free ? '#7dffcf' : 'rgba(255,255,255,.6)', ls: 1.4});
+      T(free ? spc(gp) + ' points sur cette île' : done ? spc(needOf(id)) + ' pts sur ' + (miss.length > 1 ? 'les ' + miss.length + ' îles en retard' : '« ' + INFO[miss[0]].nom + ' »') : spc(gp) + ' / ' + spc(cp) + ' points sur cette île', px + 30, 330, {s: 14.5, w: 700, a: 'left'});
       rr(px + 30, 343, 296, 10, 5); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); if(k > 0){ rr(px + 30, 343, Math.max(10, 296 * k), 10, 5); ctx.fillStyle = hgrad(px + 30, px + 326, [I.c, '#ffd34d']); ctx.fill(); } }
     const pulse = 1 + Math.sin(this.t * 4) * .02; ctx.save(); ctx.translate(px + 178, 398); ctx.scale(pulse, pulse); ctx.translate(-px - 178, -398);
     if(isOpen(id)) button(px + 14, 372, 328, 56, (gamePts(id) || starsOf(id) ? 'Continuer la mission ▸' : 'Lancer la mission ▸'), () => this.launch(), {s: 21, c: '#ffe066', c2: '#f0a21a', tc: '#2b1a00'});
-    else { rr(px + 14, 372, 328, 56, 18); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill(); T('✓ Palier atteint : va sur une autre île', px + 178, 401, {s: 20, w: 700, c: 'rgba(255,255,255,.7)'}); }
+    else { rr(px + 14, 372, 328, 56, 18); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill(); T('Île en pause : va sur une autre île', px + 178, 401, {s: 20, w: 700, c: 'rgba(255,255,255,.7)'}); }
     ctx.restore();
     /* carnet de bord */
     T('CARNET DE BORD', px + 14, 452, {s: 11, w: 800, a: 'left', c: 'rgba(255,255,255,.55)', ls: 1.6});
@@ -963,7 +967,7 @@ class MapScene {
       ctx.beginPath(); ctx.arc(px + 30, y, 9, 0, 7); ctx.fillStyle = dn ? '#ffc93c' : GI.c; ctx.fill();
       T(g === SECRET ? '★' : dn ? '✓' : String(r + 1), px + 30, y + 1, {s: 10.5, w: 800, c: '#10142a'});
       T(GI.nom, px + 46, y + 1, {s: 13, w: 600, a: 'left', c: dn ? 'rgba(255,255,255,.6)' : '#fff'});
-      T(g === SECRET || ceilPts() === Infinity ? spc(gamePts(g)) : spc(gamePts(g)) + ' / ' + spc(ceilPts()), px + 334, y + 1, {s: 12, w: 700, a: 'right', c: dn ? '#7dffcf' : 'rgba(255,236,190,.8)'});
+      T(g === SECRET || capOf(g) === Infinity ? spc(gamePts(g)) : dn ? 'en pause' : spc(gamePts(g)) + ' / ' + spc(capOf(g)), px + 334, y + 1, {s: 12, w: 700, a: 'right', c: dn ? '#7dffcf' : 'rgba(255,236,190,.8)'});
       hit(px + 14, y - 13, 328, 26, () => { if(!this.going){ SFX.select(); this.sel = g; } }); });
     /* sons */
     const sx = 18, sy = 108; rr(sx, sy, 116, 30, 10); ctx.fillStyle = over(sx, sy, 116, 30) ? 'rgba(30,44,90,.8)' : 'rgba(8,16,40,.62)'; ctx.fill(); T('Sons : ' + (SAVE.sfx ? 'oui' : 'non'), sx + 58, sy + 15, {s: 12, w: 700, c: 'rgba(255,255,255,.85)'});
@@ -1647,37 +1651,39 @@ class Dojo extends Game {
     else if(L === 3){ const N = pick([24, 30, 36, 40, 48, 60, 72]); r = {txt: 'diviseurs de ' + N, big: String(N), ok: n => N % n === 0, gen: () => Math.random() < .5 ? pick([...Array(N).keys()].map(k => k + 1).filter(k => N % k === 0)) : ri(2, N), why: n => N % n === 0 ? N + ' = ' + n + ' × ' + N / n : N + ' ÷ ' + n + ' ne tombe pas juste'}; }
     else { r = {txt: 'nombres premiers', big: 'premiers', ok: isPrime, gen: () => ri(2, 79), why: n => { if(isPrime(n)) return n + ' n’a que deux diviseurs : 1 et ' + n; for(let d = 2; d < n; d++) if(n % d === 0) return n + ' = ' + d + ' × ' + n / d; return ''; }}; }
     this.rule = r; this.waveN = 0; this.ruleT = 0; }
-  spawn(){ const r = this.rule, want = Math.random() < .5; let n, k = 0; do { n = r.gen(); } while(r.ok(n) !== want && k++ < 200);
-    const x = rf(220, 1060), tx = clamp(x + rf(-260, 260), 160, 1100), T0 = 2.6, vy = -rf(640, 760), vx = (tx - x) / T0;
-    this.fr.push({x, y: 780, vx, vy, n, c: pick(['#ff8a3d', '#b06bff', '#3ee0b0', '#4fa8ff', '#ffcf4d', '#ff5c7a', '#7ddc6a']), rot: 0, vr: rf(-1, 1), done: false}); this.waveN++; }
+  spawn(){ const r = this.rule, want = Math.random() < .34; let n, k = 0; do { n = r.gen(); } while(r.ok(n) !== want && k++ < 200);   /* 2 boules sur 3 sont des pièges */
+    /* tailles variées, comme dans Fruit Ninja : les petites partent plus vite et plus haut */
+    const sz = pick([[32, 1.12], [38, 1.06], [46, 1], [46, 1], [56, .94], [64, .9]]), rad = sz[0];
+    const x = rf(220, 1060), tx = clamp(x + rf(-260, 260), 160, 1100), T0 = 2.6, vy = -rf(640, 740) * sz[1], vx = (tx - x) / T0;
+    this.fr.push({x, y: 780 + rad, r: rad, vx, vy, n, c: pick(['#ff8a3d', '#b06bff', '#3ee0b0', '#4fa8ff', '#ffcf4d', '#ff5c7a', '#7ddc6a']), rot: 0, vr: rf(-1, 1) * (70 / rad), done: false}); this.waveN++; }
   slice(f){
     if(f.done || this.state !== 'play') return; f.done = true; const ok = this.rule.ok(f.n);
-    for(const s of [-1, 1]) this.halves.push({x: f.x, y: f.y, vx: f.vx + s * 140, vy: f.vy * .3 - 120, rot: 0, vr: s * 4, c: f.c, s, t: 0});
-    burst(f.x, f.y, {n: 22, cols: [f.c, '#fff', '#ffe2a8'], v0: 80, v1: 360}); AU.noise(.18, .25, 4000, 900);
+    for(const s of [-1, 1]) this.halves.push({x: f.x, y: f.y, r: f.r, vx: f.vx + s * 140, vy: f.vy * .3 - 120, rot: 0, vr: s * 4, c: f.c, s, t: 0});
+    burst(f.x, f.y, {n: Math.round(f.r / 2), cols: [f.c, '#fff', '#ffe2a8'], v0: 80, v1: 360}); AU.noise(.18, .25, 4000, 900);
     if(ok){ this.right(f.x, f.y - 40); pop(f.x, f.y + 70, this.rule.why(f.n) + ' ✓', '#7dffcf', 20); }
     else { this.hearts--; this.wrong(this.rule.why(f.n) + ' : il ne fallait pas le trancher !', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } }
     if(this.tot >= this.nq && this.state === 'play') this.later(.8, () => this.finish());
   }
-  segHit(x1, y1, x2, y2){ for(const f of this.fr){ if(f.done) continue; const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, t = clamp(((f.x - x1) * dx + (f.y - y1) * dy) / L2, 0, 1), px = x1 + dx * t, py = y1 + dy * t; if(Math.hypot(f.x - px, f.y - py) < 46) this.slice(f); } }
+  segHit(x1, y1, x2, y2){ for(const f of this.fr){ if(f.done) continue; const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, t = clamp(((f.x - x1) * dx + (f.y - y1) * dy) / L2, 0, 1), px = x1 + dx * t, py = y1 + dy * t; if(Math.hypot(f.x - px, f.y - py) < f.r + 4) this.slice(f); } }
   onDown(x, y){ if(this.state !== 'play') return; this.trail = [[x, y, this.t]]; this.segHit(x, y, x, y); }
   onMove(x, y){ if(this.state !== 'play' || !G.down) return; const l = this.trail[this.trail.length - 1]; this.trail.push([x, y, this.t]); if(l) this.segHit(l[0], l[1], x, y); }
   onKey(k){ if(this.state === 'intro' && (k === 'Enter' || k === ' ')) return this.play(); }
   idle(dt){ this.petals.forEach(p => { p.y += p.v * dt; p.x += Math.sin(this.t + p.p) * 20 * dt; if(p.y > H) { p.y = -10; p.x = rf(0, W); } }); }
   tick(dt){
     this.idle(dt); this.ruleT += dt;
-    if(this.tot < this.nq){ this.spawnT -= dt; if(this.spawnT <= 0){ this.spawn(); if(Math.random() < .35 + .08 * this.level) this.spawn(); this.spawnT = rf(1.5, 2.1) - this.level * .08; if(this.waveN >= 8 && this.level !== 4) this.newRule(); } }
+    if(this.tot < this.nq){ this.spawnT -= dt; if(this.spawnT <= 0){ this.spawn(); if(Math.random() < .55 + .06 * this.level) this.spawn(); if(Math.random() < .12 * this.level) this.spawn(); this.spawnT = rf(1.6, 2.2) - this.level * .08; if(this.waveN >= 11 && this.level !== 4) this.newRule(); } }
     for(const f of this.fr){ f.vy += 600 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
-      if(!f.done && f.y > 790 && f.vy > 0){ f.done = true; if(this.rule.ok(f.n) && this.state === 'play'){ this.hearts--; this.wrong(f.n + ' était à trancher : ' + this.rule.why(f.n) + '.', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } else if(this.tot >= this.nq) this.later(.8, () => this.finish()); } } }
+      if(!f.done && f.y > 790 + f.r && f.vy > 0){ f.done = true; if(this.rule.ok(f.n) && this.state === 'play'){ this.hearts--; this.wrong(f.n + ' était à trancher : ' + this.rule.why(f.n) + '.', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } else if(this.tot >= this.nq) this.later(.8, () => this.finish()); } } }
     this.fr = this.fr.filter(f => !f.done);
-    this.halves.forEach(h => { h.t += dt; h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; }); this.halves = this.halves.filter(h => h.y < 820);
+    this.halves.forEach(h => { h.t += dt; h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; }); this.halves = this.halves.filter(h => h.y < 840);
     this.trail = this.trail.filter(p => this.t - p[2] < .18);
   }
   drawScene(){
     drawCached('dojo', dojoBG);
     for(let i = 0; i < 9; i++){ const x = 80 + i * 140, y = 96 + 80 * (1 - Math.pow((x - 640) / 640, 2)) + Math.sin(this.t * 2 + i) * 3; ctx.save(); ctx.shadowColor = '#ff7a3d'; ctx.shadowBlur = 20; ctx.fillStyle = i % 2 ? '#ff5c4d' : '#ffb03a'; ctx.beginPath(); ctx.ellipse(x, y + 20, 13, 17, 0, 0, 7); ctx.fill(); ctx.restore(); }
     xtree(880, 600, .9, this.t); snowman(170, 600, .8); candyCane(250, 610, .8, .2); gift(300, 610, 40, 30, '#e8243c'); gift(960, 610, 36, 34, '#3ee0b0', '#e8243c');
-    this.halves.forEach(h => { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); ctx.fillStyle = h.c; ctx.beginPath(); ctx.arc(0, 0, 40, h.s < 0 ? Math.PI / 2 : -Math.PI / 2, h.s < 0 ? Math.PI * 1.5 : Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-2, -40, 4, 80); ctx.restore(); });
-    this.fr.forEach(f => { if(!f.done) bauble(f.x, f.y, 44, f.c, f.n); });
+    this.halves.forEach(h => { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); ctx.fillStyle = h.c; ctx.beginPath(); ctx.arc(0, 0, h.r, h.s < 0 ? Math.PI / 2 : -Math.PI / 2, h.s < 0 ? Math.PI * 1.5 : Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-2, -h.r, 4, h.r * 2); ctx.restore(); });
+    this.fr.forEach(f => { if(!f.done) bauble(f.x, f.y, f.r, f.c, f.n); });
     /* traînée du sabre */
     if(this.trail.length > 1){ ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; [[20, 'rgba(124,247,255,.2)'], [9, 'rgba(180,250,255,.7)'], [3, '#fff']].forEach(([w, c]) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); this.trail.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }); ctx.restore(); }
     /* consigne */
