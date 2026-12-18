@@ -1651,31 +1651,29 @@ class Dojo extends Game {
     else if(L === 3){ const N = pick([24, 30, 36, 40, 48, 60, 72]); r = {txt: 'diviseurs de ' + N, big: String(N), ok: n => N % n === 0, gen: () => Math.random() < .5 ? pick([...Array(N).keys()].map(k => k + 1).filter(k => N % k === 0)) : ri(2, N), why: n => N % n === 0 ? N + ' = ' + n + ' × ' + N / n : N + ' ÷ ' + n + ' ne tombe pas juste'}; }
     else { r = {txt: 'nombres premiers', big: 'premiers', ok: isPrime, gen: () => ri(2, 79), why: n => { if(isPrime(n)) return n + ' n’a que deux diviseurs : 1 et ' + n; for(let d = 2; d < n; d++) if(n % d === 0) return n + ' = ' + d + ' × ' + n / d; return ''; }}; }
     this.rule = r; this.waveN = 0; this.ruleT = 0; }
-  spawn(){ const r = this.rule, want = Math.random() < .34; let n, k = 0; do { n = r.gen(); } while(r.ok(n) !== want && k++ < 200);   /* 2 boules sur 3 sont des pièges */
-    /* tailles variées, comme dans Fruit Ninja : les petites partent plus vite et plus haut */
-    const sz = pick([[32, 1.12], [38, 1.06], [46, 1], [46, 1], [56, .94], [64, .9]]), rad = sz[0];
-    const x = rf(220, 1060), tx = clamp(x + rf(-260, 260), 160, 1100), T0 = 2.6, vy = -rf(640, 740) * sz[1], vx = (tx - x) / T0;
-    this.fr.push({x, y: 780 + rad, r: rad, vx, vy, n, c: pick(['#ff8a3d', '#b06bff', '#3ee0b0', '#4fa8ff', '#ffcf4d', '#ff5c7a', '#7ddc6a']), rot: 0, vr: rf(-1, 1) * (70 / rad), done: false}); this.waveN++; }
+  spawn(){ const r = this.rule, want = Math.random() < .5; let n, k = 0; do { n = r.gen(); } while(r.ok(n) !== want && k++ < 200);
+    const x = rf(220, 1060), tx = clamp(x + rf(-260, 260), 160, 1100), T0 = 2.6, vy = -rf(640, 760), vx = (tx - x) / T0;
+    this.fr.push({x, y: 780, r: 44, vx, vy, n, c: pick(['#ff8a3d', '#b06bff', '#3ee0b0', '#4fa8ff', '#ffcf4d', '#ff5c7a', '#7ddc6a']), rot: 0, vr: rf(-1, 1), done: false}); this.waveN++; }
   slice(f){
     if(f.done || this.state !== 'play') return; f.done = true; const ok = this.rule.ok(f.n);
     for(const s of [-1, 1]) this.halves.push({x: f.x, y: f.y, r: f.r, vx: f.vx + s * 140, vy: f.vy * .3 - 120, rot: 0, vr: s * 4, c: f.c, s, t: 0});
-    burst(f.x, f.y, {n: Math.round(f.r / 2), cols: [f.c, '#fff', '#ffe2a8'], v0: 80, v1: 360}); AU.noise(.18, .25, 4000, 900);
+    burst(f.x, f.y, {n: 22, cols: [f.c, '#fff', '#ffe2a8'], v0: 80, v1: 360}); AU.noise(.18, .25, 4000, 900);
     if(ok){ this.right(f.x, f.y - 40); pop(f.x, f.y + 70, this.rule.why(f.n) + ' ✓', '#7dffcf', 20); }
     else { this.hearts--; this.wrong(this.rule.why(f.n) + ' : il ne fallait pas le trancher !', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } }
     if(this.tot >= this.nq && this.state === 'play') this.later(.8, () => this.finish());
   }
-  segHit(x1, y1, x2, y2){ for(const f of this.fr){ if(f.done) continue; const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, t = clamp(((f.x - x1) * dx + (f.y - y1) * dy) / L2, 0, 1), px = x1 + dx * t, py = y1 + dy * t; if(Math.hypot(f.x - px, f.y - py) < f.r + 4) this.slice(f); } }
+  segHit(x1, y1, x2, y2){ for(const f of this.fr){ if(f.done) continue; const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, t = clamp(((f.x - x1) * dx + (f.y - y1) * dy) / L2, 0, 1), px = x1 + dx * t, py = y1 + dy * t; if(Math.hypot(f.x - px, f.y - py) < 46) this.slice(f); } }
   onDown(x, y){ if(this.state !== 'play') return; this.trail = [[x, y, this.t]]; this.segHit(x, y, x, y); }
   onMove(x, y){ if(this.state !== 'play' || !G.down) return; const l = this.trail[this.trail.length - 1]; this.trail.push([x, y, this.t]); if(l) this.segHit(l[0], l[1], x, y); }
   onKey(k){ if(this.state === 'intro' && (k === 'Enter' || k === ' ')) return this.play(); }
   idle(dt){ this.petals.forEach(p => { p.y += p.v * dt; p.x += Math.sin(this.t + p.p) * 20 * dt; if(p.y > H) { p.y = -10; p.x = rf(0, W); } }); }
   tick(dt){
     this.idle(dt); this.ruleT += dt;
-    if(this.tot < this.nq){ this.spawnT -= dt; if(this.spawnT <= 0){ this.spawn(); if(Math.random() < .55 + .06 * this.level) this.spawn(); if(Math.random() < .12 * this.level) this.spawn(); this.spawnT = rf(1.6, 2.2) - this.level * .08; if(this.waveN >= 11 && this.level !== 4) this.newRule(); } }
+    if(this.tot < this.nq){ this.spawnT -= dt; if(this.spawnT <= 0){ this.spawn(); if(Math.random() < .35 + .08 * this.level) this.spawn(); this.spawnT = rf(1.5, 2.1) - this.level * .08; } }   /* une seule règle pour tout le niveau */
     for(const f of this.fr){ f.vy += 600 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
-      if(!f.done && f.y > 790 + f.r && f.vy > 0){ f.done = true; if(this.rule.ok(f.n) && this.state === 'play'){ this.hearts--; this.wrong(f.n + ' était à trancher : ' + this.rule.why(f.n) + '.', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } else if(this.tot >= this.nq) this.later(.8, () => this.finish()); } } }
+      if(!f.done && f.y > 790 && f.vy > 0){ f.done = true; if(this.rule.ok(f.n) && this.state === 'play'){ this.hearts--; this.wrong(f.n + ' était à trancher : ' + this.rule.why(f.n) + '.', 3.2); if(this.hearts <= 0){ this.winFlag = false; this.finish('Plus de cœurs !'); } else if(this.tot >= this.nq) this.later(.8, () => this.finish()); } } }
     this.fr = this.fr.filter(f => !f.done);
-    this.halves.forEach(h => { h.t += dt; h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; }); this.halves = this.halves.filter(h => h.y < 840);
+    this.halves.forEach(h => { h.t += dt; h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vr * dt; }); this.halves = this.halves.filter(h => h.y < 820);
     this.trail = this.trail.filter(p => this.t - p[2] < .18);
   }
   drawScene(){
