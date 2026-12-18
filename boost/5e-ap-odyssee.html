@@ -593,7 +593,7 @@ function X_bn(){   /* la mer gelée au crépuscule */
 ===================================================================== */
 const ISLES = ['jardin', 'compte', 'ascenseur', 'demitour', 'potions', 'laser', 'dojo'];
 const SECRET = 'bataille';
-const FREE = 3000, NEED = 500, FINAL = 1500;   /* chaque île se joue librement jusqu’à 3 000 points ; pour y rejouer, il faut 500 points sur chacune des autres îles (puis 6 000 ↔ 1 000, etc.) ; à 1 500 partout, tout est libre */
+const FREE = 3000, NEED = 500, FINAL = 1000;   /* chaque île se joue librement jusqu’à 3 000 points ; pour y rejouer, il faut 500 points sur chacune des autres îles (puis 6 000 ↔ 1 000, etc.) ; à 1 000 partout, l’île secrète s’ouvre et tout est libre */
 const GAMES = {};
 const INFO = {
   jardin: {nom: 'Le jardinier', ch: 4, c: '#7ddc6a', c2: '#d8ffb0', notion: 'Aire du parallélogramme',
@@ -670,7 +670,7 @@ function drawUnlock(dt){
   const y = 180 + (1 - easeBack(k)) * 120; ctx.globalAlpha = k;
   rr(W / 2 - 380, y, 760, 316, 28); ctx.fillStyle = u.last ? 'rgba(40,6,22,.96)' : 'rgba(10,20,48,.96)'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = u.last ? '#ff5c7a' : '#ffd34d'; ctx.stroke();
-  T(u.last ? 'TOUTES LES ÎLES ONT 1 500 POINTS !' : 'ÎLE EN PAUSE', W / 2, y + 54, {s: 15, w: 800, c: u.last ? '#ff9db0' : '#ffd34d', ls: 3});
+  T(u.last ? 'TOUTES LES ÎLES ONT 1 000 POINTS !' : 'ÎLE EN PAUSE', W / 2, y + 54, {s: 15, w: 800, c: u.last ? '#ff9db0' : '#ffd34d', ls: 3});
   T(I.nom, W / 2, y + 108, {s: fitS(I.nom, 42, 700, 600, FS), w: 600, f: FS, c: '#fff'});
   T(u.last ? 'Bravo ! Toutes les îles sont libres : joue à celles que tu préfères.' : 'Tu as ' + spc(u.ceil) + ' points sur cette île. Bravo !', W / 2, y + 160, {s: 20, w: 500, c: 'rgba(255,255,255,.88)'});
   T(u.last ? 'Retourne vite sur la carte… il se passe quelque chose au large.' : 'Pour rejouer ici, il te faut ' + spc(u.need) + ' points sur chaque autre île (' + (u.left > 1 ? 'encore ' + u.left + ' îles).' : 'plus qu’une île !).'), W / 2, y + 192, {s: 17, w: 600, c: u.last ? '#ffd6de' : '#7dffcf'});
